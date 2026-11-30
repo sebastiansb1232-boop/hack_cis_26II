@@ -1439,15 +1439,6 @@ button {
     transform: translateY(20px);
   }
 
-  .landing-footer-track {
-    height: 68px;
-  }
-
-  .landing-footer-walker {
-    width: 94px;
-    height: 46px;
-  }
-
   .landing-footer {
     padding-top: 20px;
     padding-bottom: max(20px, env(safe-area-inset-bottom));
