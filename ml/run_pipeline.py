@@ -82,9 +82,10 @@ def run_pipeline(
         ingesta_log=ingesta_log,
         top_frac=rules.umbrales.top_riesgo_frac,
         km_minimo_operativo=rules.umbrales.km_minimo_operativo_diario,
+        parada_larga_horas=rules.umbrales.parada_larga_horas,
     )
 
-    alertas, protegidos, distribucion_carriles = build_triage_and_explanations(
+    items, distribucion_carriles = build_triage_and_explanations(
         score_df=score_df,
         model=final_model,
         feature_cols=feature_cols,
@@ -97,11 +98,11 @@ def run_pipeline(
         output_csv_path=output_csv_path,
     )
     json_paths = export_serving_bundle(
-        alertas=alertas,
-        protegidos=protegidos,
+        items=items,
         distribucion_carriles=distribucion_carriles,
         val_summary=val_summary,
         serving_dir=serving_dir,
+        regla_negocio_activa=rules.regla_negocio_activa,
     )
     validate_all_outputs(
         csv_path=output_csv_path,
@@ -110,15 +111,17 @@ def run_pipeline(
     )
 
     elapsed = round(time.perf_counter() - t0, 2)
+    n_protegidos = sum(1 for item in items if item.get("protegido"))
+    n_top20 = sum(1 for item in items if item.get("en_top_20"))
     return {
         "elapsed_seconds": elapsed,
         "output_csv_path": str(output_csv_path),
         "alertas_json_path": str(json_paths["alertas_cobranza"]),
-        "protegidos_json_path": str(json_paths["contratos_protegidos"]),
         "summary_json_path": str(json_paths["resumen_modelo"]),
         "n_predictions": int(len(out_csv)),
-        "n_alertas": len(alertas),
-        "n_protegidos": len(protegidos),
+        "n_items": len(items),
+        "n_top20": n_top20,
+        "n_protegidos": n_protegidos,
         "val_summary": val_summary,
     }
 
@@ -181,14 +184,17 @@ def main() -> None:
     print(f"Pipeline ({vs['modo_modelo']}) completado en {result['elapsed_seconds']}s")
     print(f"Predicciones exportadas: {result['n_predictions']} filas -> {result['output_csv_path']}")
     print(
-        f"Serving v1.2 exportado: {result['n_alertas']} alertas, "
-        f"{result['n_protegidos']} protegidos -> {Path(result['summary_json_path']).parent}"
+        f"Serving v1.5 exportado: {result['n_items']} contratos "
+        f"({result['n_top20']} Top 20%, {result['n_protegidos']} protegidos) -> "
+        f"{Path(result['summary_json_path']).parent}"
     )
-    print(f"Recall@20% Baseline (Solo Pagos): {vs['recall_top20_solo_pagos']:.4f}")
+    print(f"Recall@20% Global Baseline (Solo Pagos):  {vs['recall_top20_solo_pagos']:.4f}")
+    if vs.get("recall_top20_nuevos_solo_pagos") is not None:
+        print(f"Recall@20% Nuevos Baseline (Solo Pagos):  {vs['recall_top20_nuevos_solo_pagos']:.4f}")
     if vs.get("recall_top20_pagos_y_gps") is not None:
-        print(f"Recall@20% Pagos + GPS:           {vs['recall_top20_pagos_y_gps']:.4f}")
-        print(f"Uplift GPS (p.p.):                {vs['uplift_puntos_porcentuales']:+.2f}")
-    print(f"ROC-AUC Baseline (Solo Pagos):    {vs['roc_auc_solo_pagos']}")
+        print(f"Recall@20% Global Pagos + GPS:            {vs['recall_top20_pagos_y_gps']:.4f}")
+        print(f"Uplift Global GPS (p.p.):                 {vs['uplift_global_pp']:+.2f}")
+    print(f"ROC-AUC Baseline (Solo Pagos):            {vs['roc_auc_solo_pagos']}")
     for fold in vs["folds"]:
         print(
             f"  Fold {fold['fecha_corte']}: "

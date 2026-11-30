@@ -1,0 +1,5 @@
+# Fricción Vial híbrida local sin APIs externas de tráfico en el MVP
+
+Status: accepted
+
+Para calcular el Semáforo de Fricción Vial en la Ventana de Contacto Óptimo evaluamos conectar una API externa de tráfico en tiempo real (como Google Maps Routes/Traffic), pero hacerlo enviaría coordenadas de Unidades a terceros (contrario a las restricciones de privacidad bajo Ley N.° 29733 y la spec v1.7 del equipo), introduciría facturación/credenciales adicionales y sería inconsistente con el modelo batch histórico al corte `2026-11-01`. Decidimos usar un enfoque híbrido 100% local que combina la telemetría propia de cada Unidad (velocidad en congestión `1–15 km/h`, `idle_duration` y eventos de frenado/aceleración brusca) con los bloques de hora punta de Lima (`08:00-11:00` y `17:00-19:00`, basados en el TomTom Traffic Index) parametrizados en configuración; el tráfico en tiempo real sobre corredores genéricos públicos de Lima (sin coordenadas de clientes) queda como extensión de roadmap productivo.
