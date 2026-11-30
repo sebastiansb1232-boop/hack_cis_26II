@@ -9,6 +9,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { FlickerGrid } from "./FlickerGrid";
+import { GostiCarSprite } from "./GostiCarSprite";
 import { GostiLogo } from "./GostiLogo";
 
 interface LandingViewProps {
@@ -30,7 +31,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const heroImgRef = useRef<HTMLImageElement | null>(null);
   const companionImgRef = useRef<HTMLImageElement | null>(null);
-  const footerImgRef = useRef<HTMLImageElement | null>(null);
+  const footerImgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     let rafId = 0;
@@ -352,10 +353,8 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       >
         <div className="landing-footer-walker-wrap">
           <span className="gosti-thought-bubble">...</span>
-          <img
+          <GostiCarSprite
             ref={footerImgRef}
-            src="/gosti-mascot.svg"
-            alt=""
             className="landing-footer-walker"
           />
         </div>
