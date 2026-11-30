@@ -86,7 +86,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
   }
 
   return (
-    <div className="landing-page">
+    <div className={`landing-page landing-focus-${activeSection}`}>
       <div className="landing-hero-backdrop" aria-hidden="true">
         <FlickerGrid />
         <div className="landing-glow" />
@@ -158,7 +158,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         })}
       </aside>
 
-      <main id="inicio" className="landing-hero">
+      <main
+        id="inicio"
+        className={`landing-hero landing-focus-block ${
+          activeSection === "inicio" ? "is-focused" : "is-dimmed"
+        }`}
+      >
         <span className="landing-pill">
           <Sparkles size={13} color="#38BDF8" />
           EL DORADO Y ASOCIADOS · RETO MILLENNIUM
@@ -204,7 +209,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </main>
 
-      {/* Gosti acompañante que se desliza por los márgenes según la sección activa */}
+      {/* Gosti acompañante únicamente en #como-funciona (en #privacidad aparece el Gosti del footer) */}
       <div
         className={`gosti-companion gosti-companion-left ${
           activeSection === "como-funciona" ? "is-active" : ""
@@ -214,16 +219,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         <img src="/gosti-hero.png" alt="" className="gosti-companion-img" />
       </div>
 
-      <div
-        className={`gosti-companion gosti-companion-right ${
-          activeSection === "privacidad" ? "is-active" : ""
+      <section
+        id="como-funciona"
+        className={`landing-section landing-section-full landing-focus-block ${
+          activeSection === "como-funciona" ? "is-focused" : "is-dimmed"
         }`}
-        aria-hidden="true"
       >
-        <img src="/gosti-hero.png" alt="" className="gosti-companion-img flipped" />
-      </div>
-
-      <section id="como-funciona" className="landing-section landing-section-full">
         <div className="landing-section-head">
           <span className="landing-pill">FLUJO OPERATIVO PREVENTIVO</span>
           <h2>De la telemetría a una gestión humana efectiva</h2>
@@ -277,7 +278,13 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </section>
 
-      <section id="privacidad" className="landing-section landing-section-full" style={{ paddingBottom: 60 }}>
+      <section
+        id="privacidad"
+        className={`landing-section landing-section-full landing-focus-block ${
+          activeSection === "privacidad" ? "is-focused" : "is-dimmed"
+        }`}
+        style={{ paddingBottom: 40 }}
+      >
         <div
           data-reveal-id="privacy"
           className={`landing-privacy-card reveal-card reveal-left ${
@@ -298,8 +305,13 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </section>
 
-      {/* Gosti pixel art caminando lento, parándose a pensar y siguiendo su camino */}
-      <div className="landing-footer-track" aria-hidden="true">
+      {/* Gosti pixel art en el footer: solo visible cuando #privacidad está en foco (1 Gosti a la vez) */}
+      <div
+        className={`landing-footer-track ${
+          activeSection === "privacidad" ? "is-active" : ""
+        }`}
+        aria-hidden="true"
+      >
         <div className="landing-footer-walker-wrap">
           <span className="gosti-thought-bubble">...</span>
           <img
