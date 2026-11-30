@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, NamedTuple
 
 import lightgbm as lgb
 import numpy as np
@@ -219,6 +219,28 @@ def _build_meta_rescate(row: pd.Series, estado_gps: str) -> dict[str, Any]:
     }
 
 
+class _BlockCandidate(NamedTuple):
+    fric_rank: int
+    pct_mov: float
+    peak_rank: int
+    order_idx: int
+    label: str
+    cov_days: int
+    friccion: str
+
+
+def _sin_ventana_contacto(dia_habitual: str, confianza: str) -> dict[str, Any]:
+    return {
+        "franja_horaria": "SIN_VENTANA_CONFIABLE",
+        "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
+        "nivel_friccion_vial": None,
+        "pct_tiempo_en_movimiento_franja": None,
+        "dias_con_cobertura_franja": 0,
+        "dia_habitual_pago": dia_habitual,
+        "confianza_ventana": confianza,
+    }
+
+
 def _build_contacto_optimo(
     row: pd.Series,
     estado_gps: str,
@@ -231,19 +253,14 @@ def _build_contacto_optimo(
     offline_prolongado = pd.notna(max_offline) and float(max_offline) >= u.offline_tecnico_horas
 
     if estado_gps == "SIN_SENAL" or offline_prolongado:
-        return {
-            "franja_horaria": "SIN_VENTANA_CONFIABLE",
-            "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
-            "nivel_friccion_vial": None,
-            "pct_tiempo_en_movimiento_franja": None,
-            "dias_con_cobertura_franja": 0,
-            "dia_habitual_pago": dia_habitual,
-            "confianza_ventana": "SIN_GPS" if estado_gps == "SIN_SENAL" else "BAJA",
-        }
+        return _sin_ventana_contacto(
+            dia_habitual,
+            confianza="SIN_GPS" if estado_gps == "SIN_SENAL" else "BAJA",
+        )
 
     ref_lima = rules.referencia_trafico_lima
     peak_blocks = set(ref_lima.bloques_hora_punta)
-    candidates: list[tuple[int, float, int, int, str, int, str]] = []
+    candidates: list[_BlockCandidate] = []
 
     for order_idx, (key, label, _, _) in enumerate(COMMERCIAL_BLOCKS):
         cov_days = _safe_int(row.get(f"dias_cov_bloque_{key}"), default=0)
@@ -260,37 +277,37 @@ def _build_contacto_optimo(
             and ref_lima.velocidad_congestion_min_kmh <= float(vel_prom) <= ref_lima.velocidad_congestion_max_kmh
         )
         en_hora_punta = label in peak_blocks
-        alta_actividad = pct_val >= u.umbral_movimiento_llamada_pct
+        mov_en_hora_punta = en_hora_punta and (pct_val >= u.umbral_movimiento_llamada_pct)
 
-        friccion = "ALTA" if (vel_congestion or ev_fric > 0 or alta_actividad) else "BAJA"
-        fric_rank = 0 if friccion == "BAJA" else 1
-        peak_rank = 1 if en_hora_punta else 0
-        candidates.append((fric_rank, pct_val, peak_rank, order_idx, label, cov_days, friccion))
+        friccion = "ALTA" if (vel_congestion or ev_fric > 0 or mov_en_hora_punta) else "BAJA"
+        candidates.append(
+            _BlockCandidate(
+                fric_rank=0 if friccion == "BAJA" else 1,
+                pct_mov=pct_val,
+                peak_rank=1 if en_hora_punta else 0,
+                order_idx=order_idx,
+                label=label,
+                cov_days=cov_days,
+                friccion=friccion,
+            )
+        )
 
     if not candidates:
-        return {
-            "franja_horaria": "SIN_VENTANA_CONFIABLE",
-            "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
-            "nivel_friccion_vial": None,
-            "pct_tiempo_en_movimiento_franja": None,
-            "dias_con_cobertura_franja": 0,
-            "dia_habitual_pago": dia_habitual,
-            "confianza_ventana": "BAJA",
-        }
+        return _sin_ventana_contacto(dia_habitual, confianza="BAJA")
 
-    _, best_pct, _, _, best_label, best_cov, best_fric = min(candidates)
-    confianza = "ALTA" if best_cov >= u.dias_cobertura_alta_ventana else "MEDIA"
+    best = min(candidates)
+    confianza = "ALTA" if best.cov_days >= u.dias_cobertura_alta_ventana else "MEDIA"
     canal = (
         "LLAMADA_PREVENTIVA"
-        if (best_fric == "BAJA" and best_pct < u.umbral_movimiento_llamada_pct)
+        if (best.friccion == "BAJA" and best.pct_mov < u.umbral_movimiento_llamada_pct)
         else "WHATSAPP_CORTO_1_DIGITO"
     )
     return {
-        "franja_horaria": best_label,
+        "franja_horaria": best.label,
         "canal_sugerido": canal,
-        "nivel_friccion_vial": best_fric,
-        "pct_tiempo_en_movimiento_franja": round(best_pct, 2),
-        "dias_con_cobertura_franja": best_cov,
+        "nivel_friccion_vial": best.friccion,
+        "pct_tiempo_en_movimiento_franja": round(best.pct_mov, 2),
+        "dias_con_cobertura_franja": best.cov_days,
         "dia_habitual_pago": dia_habitual,
         "confianza_ventana": confianza,
     }
@@ -335,39 +352,33 @@ def _build_guia_servicios(arquetipo_id: str, rules: ReglasCobranza) -> dict[str,
 
 def _build_opciones_rescate(
     arquetipo_id: str,
-    canal_sugerido: str,
     cli: str,
     unidad: str,
     rules: ReglasCobranza,
 ) -> list[dict[str, str]]:
     arq_cfg = rules.arquetipos.get(arquetipo_id)
-    opciones: list[dict[str, str]] = []
     if arq_cfg and arq_cfg.opciones_rescate:
-        for opt in arq_cfg.opciones_rescate:
-            opciones.append(
-                {
-                    "id": opt.id,
-                    "etiqueta": opt.etiqueta,
-                    "guion_whatsapp": opt.guion_whatsapp.format(
-                        codigo_unidad=unidad or cli,
-                        codigo_cliente=cli,
-                    ),
-                }
-            )
-    if canal_sugerido == "WHATSAPP_CORTO_1_DIGITO":
-        guion_corto = rules.guion_whatsapp_corto_1_digito.format(
-            codigo_unidad=unidad or cli,
-            codigo_cliente=cli,
-        )
-        if not opciones:
-            opciones.append(
-                {
-                    "id": "WHATSAPP_CORTO_1_DIGITO",
-                    "etiqueta": "Guion WhatsApp corto de 1 dígito (baja fricción)",
-                    "guion_whatsapp": guion_corto,
-                }
-            )
-    return opciones
+        return [
+            {
+                "id": opt.id,
+                "etiqueta": opt.etiqueta,
+                "guion_whatsapp": opt.guion_whatsapp.format(
+                    codigo_unidad=unidad or cli,
+                    codigo_cliente=cli,
+                ),
+            }
+            for opt in arq_cfg.opciones_rescate
+        ]
+    return [
+        {
+            "id": "WHATSAPP_CORTO_1_DIGITO",
+            "etiqueta": "Guion WhatsApp corto de 1 dígito (baja fricción)",
+            "guion_whatsapp": rules.guion_whatsapp_corto_1_digito.format(
+                codigo_unidad=unidad or cli,
+                codigo_cliente=cli,
+            ),
+        }
+    ]
 
 
 def build_triage_and_explanations(
@@ -456,7 +467,6 @@ def build_triage_and_explanations(
         meta_rescate = _build_meta_rescate(row, estado_gps)
         opciones_rescate = _build_opciones_rescate(
             arquetipo_id=arquetipo_id,
-            canal_sugerido=contacto_optimo["canal_sugerido"],
             cli=cli,
             unidad=unidad,
             rules=rules,

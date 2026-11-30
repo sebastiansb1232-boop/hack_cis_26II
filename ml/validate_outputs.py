@@ -91,6 +91,8 @@ def validate_all_outputs(
         raise ValueError(f"Columnas inválidas en CSV: {list(pred.columns)}")
     if len(pred) != len(template):
         raise ValueError(f"Conteo de filas inválido en CSV: {len(pred)} != {len(template)}")
+    if pred["codigo_cliente"].tolist() != template["codigo_cliente"].tolist():
+        raise ValueError("El orden de codigo_cliente en el CSV no coincide con la plantilla oficial.")
     if pred["probabilidad"].isna().any():
         raise ValueError("El CSV contiene valores NaN en probabilidad.")
     if pred["codigo_cliente"].duplicated().any():
@@ -142,6 +144,9 @@ def validate_all_outputs(
     if probs != sorted(probs, reverse=True):
         raise ValueError("alertas_cobranza.json no está ordenado descendentemente por probabilidad.")
 
+    csv_prob_by_cli = dict(
+        zip(pred["codigo_cliente"].astype(str), pred["probabilidad"].astype(float))
+    )
     seen_clients: set[str] = set()
     for a in items:
         cli = a["id_contrato"]
@@ -169,6 +174,10 @@ def validate_all_outputs(
                 if float(a["probabilidad_atraso"]) != 0.0 or a.get("en_top_20"):
                     raise ValueError(
                         f"PREPAGADO_TOTAL {cli} debe tener probabilidad 0.0 y en_top_20=False."
+                    )
+                if csv_prob_by_cli.get(cli) != 0.0:
+                    raise ValueError(
+                        f"PREPAGADO_TOTAL {cli} debe tener probabilidad 0.0 también en el CSV oficial."
                     )
             if motivo == "SILENCIO_GPS_TECNICO" and a.get("en_top_20"):
                 raise ValueError(f"SILENCIO_GPS_TECNICO {cli} debe tener en_top_20=False.")
@@ -203,6 +212,14 @@ def validate_all_outputs(
             if co.get("pct_tiempo_en_movimiento_franja") is not None:
                 raise ValueError(
                     f"Contrato SIN_VENTANA_CONFIABLE {cli} debe tener pct_tiempo_en_movimiento_franja=null."
+                )
+            if co.get("nivel_friccion_vial") is not None:
+                raise ValueError(
+                    f"Contrato SIN_VENTANA_CONFIABLE {cli} debe tener nivel_friccion_vial=null."
+                )
+            if co.get("canal_sugerido") != "WHATSAPP_CORTO_1_DIGITO":
+                raise ValueError(
+                    f"Contrato SIN_VENTANA_CONFIABLE {cli} debe usar canal WHATSAPP_CORTO_1_DIGITO."
                 )
         else:
             if co.get("pct_tiempo_en_movimiento_franja") is None:

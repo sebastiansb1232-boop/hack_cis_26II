@@ -82,6 +82,7 @@ def run_pipeline(
         ingesta_log=ingesta_log,
         top_frac=rules.umbrales.top_riesgo_frac,
         km_minimo_operativo=rules.umbrales.km_minimo_operativo_diario,
+        parada_larga_horas=rules.umbrales.parada_larga_horas,
     )
 
     items, distribucion_carriles = build_triage_and_explanations(

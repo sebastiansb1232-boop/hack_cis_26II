@@ -217,15 +217,19 @@ def _normalize_event_type(ev: pd.DataFrame) -> pd.Series:
     )
 
 
-def _extract_health_events_7d(ev_7d: pd.DataFrame) -> tuple[int, list[str]]:
+def _extract_health_events_7d(
+    ev_7d: pd.DataFrame,
+    max_parada_horas_7d: float,
+    parada_larga_horas: float = 48.0,
+) -> tuple[int, list[str]]:
     """Extrae conteo de Crash Detection (7d) y lista legible de eventos de salud en 7d."""
     if ev_7d.empty:
         return 0, []
     crash_cnt = int(ev_7d["_tipo_norm"].isin(CRASH_EVENTS).sum())
     labels: list[str] = []
-    stops = ev_7d[ev_7d["_tipo_norm"] == "stop_duration"]["duration_seconds"]
-    if stops.notna().any() and float(stops.max() / 3600.0) >= 48.0:
-        labels.append("stop_duration (>48h)")
+    if not np.isnan(max_parada_horas_7d) and max_parada_horas_7d >= parada_larga_horas:
+        umbral_str = f"{parada_larga_horas:g}"
+        labels.append(f"stop_duration (>{umbral_str}h)")
     if int(ev_7d["_tipo_norm"].isin(BATTERY_LOW_EVENTS).sum()) > 0:
         labels.append("Bateria Baja")
     if crash_cnt > 0:
@@ -276,6 +280,7 @@ def build_gps_features(
     cutoff_date: pd.Timestamp,
     unit_codes: list[str],
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> pd.DataFrame:
     """Construye los Bloques B, C y D de telemetría GPS estrictamente hasta `cutoff_date`."""
     cutoff_end = _cutoff_lima_end(cutoff_date)
@@ -373,9 +378,12 @@ def build_gps_features(
                 if off_14d.notna().any():
                     row["max_offline_horas_14d"] = float(off_14d.max() / 3600.0)
                 stops_7d = ev_7d[ev_7d["_tipo_norm"] == "stop_duration"]["duration_seconds"]
-                if stops_7d.notna().any():
-                    row["max_parada_horas_7d"] = float(stops_7d.max() / 3600.0)
-                crash_cnt, salud_labels = _extract_health_events_7d(ev_7d)
+                max_stop_h = float(stops_7d.max() / 3600.0) if stops_7d.notna().any() else np.nan
+                if not np.isnan(max_stop_h):
+                    row["max_parada_horas_7d"] = max_stop_h
+                crash_cnt, salud_labels = _extract_health_events_7d(
+                    ev_7d, max_parada_horas_7d=max_stop_h, parada_larga_horas=parada_larga_horas
+                )
                 row["conteo_crash_7d"] = crash_cnt
                 row["eventos_salud_7d_lista"] = salud_labels
             rows.append(row)
@@ -486,7 +494,11 @@ def build_gps_features(
             conteo_riesgosa_14d = int(ev_14d["_tipo_norm"].isin(RISKY_DRIVING_EVENTS).sum())
             conteo_manip_14d = int(ev_14d["_tipo_norm"].isin(MANIPULATION_EVENTS).sum())
             conteo_falla_ev_14d = int(ev_14d["_tipo_norm"].isin(TECH_FAIL_EVENTS).sum())
-            conteo_crash_7d, eventos_salud_7d_lista = _extract_health_events_7d(ev_7d)
+            conteo_crash_7d, eventos_salud_7d_lista = _extract_health_events_7d(
+                ev_7d,
+                max_parada_horas_7d=max_parada_horas_7d,
+                parada_larga_horas=parada_larga_horas,
+            )
         else:
             ev_30d = None
             max_parada_horas_7d = np.nan

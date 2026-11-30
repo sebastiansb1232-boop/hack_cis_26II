@@ -110,6 +110,7 @@ def _merge_gps_for_cutoff(
     ingesta_log: dict[str, Any] | None,
     cutoff: pd.Timestamp,
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> pd.DataFrame:
     """Une los features GPS del corte `cutoff` usando `codigo_unidad` como llave."""
     if tramos_df is None:
@@ -121,6 +122,7 @@ def _merge_gps_for_cutoff(
         cutoff_date=cutoff,
         unit_codes=pay_feats["codigo_unidad"].astype(str).tolist(),
         km_minimo_operativo=km_minimo_operativo,
+        parada_larga_horas=parada_larga_horas,
     )
     gps_cols = [c for c in gps_feats.columns if c != "fecha_corte"]
     return pay_feats.merge(gps_feats[gps_cols], on="codigo_unidad", how="left")
@@ -134,6 +136,7 @@ def build_panel_dataset(
     eventos_df: pd.DataFrame | None = None,
     ingesta_log: dict[str, Any] | None = None,
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> pd.DataFrame:
     """Construye el panel de entrenamiento/validación a través de cortes temporales maduros."""
     frames: list[pd.DataFrame] = []
@@ -146,6 +149,7 @@ def build_panel_dataset(
             ingesta_log=ingesta_log,
             cutoff=cutoff,
             km_minimo_operativo=km_minimo_operativo,
+            parada_larga_horas=parada_larga_horas,
         )
         y = compute_target(df_clean, cutoff, data_horizon_date=data_horizon_date)
         feats["target"] = feats["codigo_cliente"].map(y)
@@ -285,6 +289,7 @@ def train_and_score_full_pipeline(
     final_cutoff: pd.Timestamp = FINAL_CUTOFF,
     top_frac: float = 0.20,
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> tuple[pd.DataFrame, lgb.LGBMClassifier, list[str], dict[str, Any]]:
     """Entrena Baseline Solo Pagos y, si hay GPS, entrena Pagos + GPS y calcula el uplift."""
     if tramos_df is None:
@@ -304,6 +309,7 @@ def train_and_score_full_pipeline(
         eventos_df=eventos_df,
         ingesta_log=ingesta_log,
         km_minimo_operativo=km_minimo_operativo,
+        parada_larga_horas=parada_larga_horas,
     )
 
     base_folds, base_recall, base_recall_new, base_auc = _evaluate_rolling_origin(
@@ -342,6 +348,7 @@ def train_and_score_full_pipeline(
         ingesta_log=ingesta_log,
         cutoff=final_cutoff,
         km_minimo_operativo=km_minimo_operativo,
+        parada_larga_horas=parada_larga_horas,
     )
 
     probs = full_model.predict_proba(score_df[FULL_FEATURES])[:, 1]

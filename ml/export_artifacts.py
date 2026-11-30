@@ -127,8 +127,10 @@ def export_serving_bundle(
         1 for item in items if item.get("motivo_proteccion") == "PREPAGADO_PARCIAL_SEM45"
     )
     sil_tec = sum(1 for item in items if item.get("motivo_proteccion") == "SILENCIO_GPS_TECNICO")
-    cuotas_prep_total = sum(
-        int((item.get("resumen_pagos") or {}).get("cuotas_prepagadas_nov", 0)) for item in items
+    cuotas_prep_csv_cero = sum(
+        int((item.get("resumen_pagos") or {}).get("cuotas_prepagadas_nov", 0))
+        for item in items
+        if item.get("motivo_proteccion") == "PREPAGADO_TOTAL"
     )
     total_protegidos = prep_total + prep_parcial + sil_tec
 
@@ -156,7 +158,7 @@ def export_serving_bundle(
         "contratos_top_20": contratos_top_20,
         "alertas_invisibles_gps": alertas_invisibles,
         "escudo_antifriccion": {
-            "cuotas_prepagadas_csv_cero": cuotas_prep_total,
+            "cuotas_prepagadas_csv_cero": cuotas_prep_csv_cero,
             "contratos_prepagado_total": prep_total,
             "contratos_prepagado_parcial_sem45": prep_parcial,
             "contratos_silencio_gps_tecnico": sil_tec,

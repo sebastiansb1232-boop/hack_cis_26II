@@ -360,3 +360,126 @@ def test_pipeline_y_validador_v1_5_unificado(tmp_path) -> None:
     assert report["ok"] is True
 
 
+def test_review_fixes_friccion_offpeak_parada_configurable_y_validacion_cruzada(
+    tmp_path,
+) -> None:
+    """Verifica correcciones del code-review: off-peak fluido=BAJA, parada_larga configurable y cruce CSV."""
+    import json
+    from pathlib import Path
+    import numpy as np
+    import pytest
+
+    from ml.config_loader import load_rules
+    from ml.explain_and_triage import build_triage_and_explanations
+    from ml.train_validate import make_lgbm_model
+    from ml.validate_outputs import validate_all_outputs
+
+    # 1. parada_larga_horas configurable en features_gps (24h en vez de 48h hardcodeado)
+    cutoff = pd.Timestamp("2026-11-01")
+    ev_df = pd.DataFrame(
+        [
+            {
+                "codigo_unidad": "U_STOP",
+                "timestamp_lima": "2026-10-30 10:00:00",
+                "type": "stop_duration",
+                "message_norm": "stop_duration",
+                "duration_seconds": 30.0 * 3600.0,
+            }
+        ]
+    )
+    feats_24 = build_gps_features(
+        tramos_df=None,
+        eventos_df=ev_df,
+        ingesta_log=None,
+        cutoff_date=cutoff,
+        unit_codes=["U_STOP"],
+        parada_larga_horas=24.0,
+    )
+    assert "stop_duration (>24h)" in feats_24.iloc[0]["eventos_salud_7d_lista"]
+
+    # 2. Off-peak fluido (14:00-17:00, vel 32 km/h, 0 eventos, pct_mov=35%) -> friccion BAJA + WHATSAPP
+    rules = load_rules()
+    feature_cols = ["atraso_ultima_cuota_dias"]
+    X_tr = pd.DataFrame({"atraso_ultima_cuota_dias": np.linspace(0, 14, 40)})
+    y_tr = (X_tr["atraso_ultima_cuota_dias"] >= 7).astype(int)
+    model = make_lgbm_model()
+    model.fit(X_tr, y_tr)
+
+    row_offpeak = {
+        "codigo_cliente": "CLI_OFF",
+        "codigo_unidad": "U_OFF",
+        "probabilidad": 0.6,
+        "atraso_ultima_cuota_dias": 2.0,
+        "antiguedad_cuota": 20.0,
+        "pagos_parciales_ultima_cuota": 1.0,
+        "cuotas_fraccionadas_30d": 0,
+        "flag_fraccionada_en_curso": 0,
+        "racha_puntual_semanas": 2,
+        "cuotas_impagas_abiertas": 0,
+        "cuotas_pagadas": 19,
+        "acuerdos_completados": 0,
+        "dia_habitual_pago": "Jueves",
+        "cuotas_futuras_prepagadas": 0,
+        "flag_todas_prepagadas": 0,
+        "estado_gps": "ACTIVO",
+        "km_diarios_7d": 120.0,
+        "km_diarios_base_30d": 125.0,
+        "variacion_km_pct": -4.0,
+        "horas_activas_7d": 30.0,
+        "dias_trabajados_7d": 6.0,
+        "max_parada_horas_7d": 8.0,
+        "bateria_ext_min_7d": 12.6,
+        "dias_sin_senal_7d": 0.0,
+        "max_offline_horas_14d": 1.0,
+        "conteo_manipulacion_14d": 0,
+        "conteo_falla_tecnica_gps_14d": 0,
+        "conteo_eventos_salud_14d": 0,
+        "conteo_crash_7d": 0,
+        "eventos_salud_7d_lista": [],
+        "flag_bloqueo_activo_7d": 0,
+        "pct_mov_bloque_14_17": 35.0,
+        "dias_cov_bloque_14_17": 6,
+        "vel_prom_drive_bloque_14_17": 32.0,
+        "eventos_friccion_bloque_14_17": 0,
+    }
+    items, _ = build_triage_and_explanations(
+        score_df=pd.DataFrame([row_offpeak]),
+        model=model,
+        feature_cols=feature_cols,
+        rules=rules,
+    )
+    co = items[0]["contacto_optimo"]
+    assert co["franja_horaria"] == "14:00-17:00"
+    assert co["nivel_friccion_vial"] == "BAJA"
+    assert co["canal_sugerido"] == "WHATSAPP_CORTO_1_DIGITO"
+
+    # 3. Validador QA rechaza CSV desordenado o PREPAGADO_TOTAL != 0.0 en CSV
+    root = Path(__file__).resolve().parent.parent
+    tpl = pd.read_csv(root / "plantilla_predicciones.csv")
+    pred_ok = pd.read_csv(root / "outputs" / "evaluacion_predicciones.csv")
+    bad_csv = tmp_path / "bad_order.csv"
+    pred_ok.iloc[::-1].to_csv(bad_csv, index=False)
+    with pytest.raises(ValueError, match="orden"):
+        validate_all_outputs(
+            csv_path=bad_csv,
+            template_path=root / "plantilla_predicciones.csv",
+            serving_dir=root / "data" / "serving",
+        )
+
+    # 4. Validador QA rechaza SIN_VENTANA_CONFIABLE con canal LLAMADA_PREVENTIVA
+    srv = tmp_path / "srv"
+    srv.mkdir()
+    alertas_doc = json.loads((root / "data" / "serving" / "alertas_cobranza.json").read_text(encoding="utf-8"))
+    resumen_doc = json.loads((root / "data" / "serving" / "resumen_modelo.json").read_text(encoding="utf-8"))
+    alertas_doc["items"][0]["contacto_optimo"]["canal_sugerido"] = "LLAMADA_PREVENTIVA"
+    (srv / "alertas_cobranza.json").write_text(json.dumps(alertas_doc), encoding="utf-8")
+    (srv / "resumen_modelo.json").write_text(json.dumps(resumen_doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="WHATSAPP_CORTO_1_DIGITO"):
+        validate_all_outputs(
+            csv_path=root / "outputs" / "evaluacion_predicciones.csv",
+            template_path=root / "plantilla_predicciones.csv",
+            serving_dir=srv,
+        )
+
+
+
