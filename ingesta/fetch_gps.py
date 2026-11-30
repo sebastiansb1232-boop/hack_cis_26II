@@ -63,18 +63,69 @@ def _parse_float(value: Any) -> float | None:
     return float(match.group(0)) if match else None
 
 
-def _parse_lima_dt(value: Any, *, assume_utc: bool) -> datetime | None:
-    if not value:
+def _parse_duration_sec(value: Any) -> float | None:
+    """Parsea 'HH:MM:SS' o segundos numéricos a float."""
+    if value is None:
         return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    if ":" in text:
+        parts = text.split(":")
+        try:
+            nums = [float(p) for p in parts]
+            if len(nums) == 3:
+                return nums[0] * 3600.0 + nums[1] * 60.0 + nums[2]
+            if len(nums) == 2:
+                return nums[0] * 60.0 + nums[1]
+        except ValueError:
+            pass
+    return _parse_float(text)
+
+
+def _extract_time_field(block: Any) -> Any:
+    """Extrae timestamp de `start`/`end` tanto si es dict `{time: {formatted|timestamp}}` como string."""
+    if isinstance(block, dict):
+        t = block.get("time")
+        if isinstance(t, dict):
+            return t.get("formatted") or t.get("timestamp")
+        return t
+    return block
+
+
+def _stats_to_dict(stats: Any) -> dict[str, Any]:
+    """Convierte `stats` (lista de {key, value} en API v1 real o dict) a dict plano."""
+    if isinstance(stats, dict):
+        return stats
+    if isinstance(stats, list):
+        out: dict[str, Any] = {}
+        for entry in stats:
+            if isinstance(entry, dict) and entry.get("key"):
+                out[str(entry["key"]).strip().lower()] = entry.get("value")
+        return out
+    return {}
+
+
+def _parse_lima_dt(value: Any, *, assume_utc: bool) -> datetime | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(float(value), tz=timezone.utc).astimezone(LIMA_TZ)
     raw = str(value).strip()
     if not raw:
         return None
     if raw.endswith("Z"):
         raw = raw[:-1] + "+00:00"
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%d-%m-%Y %H:%M:%S"):
+        try:
+            dt = datetime.strptime(raw, fmt)
+            return dt.replace(tzinfo=timezone.utc if assume_utc else LIMA_TZ).astimezone(LIMA_TZ)
+        except ValueError:
+            pass
     try:
         dt = datetime.fromisoformat(raw)
     except ValueError:
-        parsed = pd.to_datetime(raw, errors="coerce")
+        parsed = pd.to_datetime(raw, errors="coerce", dayfirst=True)
         if pd.isna(parsed):
             return None
         dt = parsed.to_pydatetime()
@@ -241,7 +292,7 @@ class MillenniumApiClient:
         }
         status, data, err = self._get(code, params, max_retries=3)
 
-        if status in (422, 500, 502, 503, 504) and span_days > 3.5:
+        if status in (422, 500, 502, 503, 504) and span_days > 1.5:
             mid = start + timedelta(seconds=(end - start).total_seconds() / 2.0)
             logger.info("[%s] Dividiendo ventana de %.1fd tras HTTP %d", code, span_days, status)
             s1, h1, e1, d1, err1 = self.fetch_window(code, start, mid, max_chunk_days=max_chunk_days)
@@ -283,9 +334,11 @@ def _extract_tramos(code: str, hist_items: list[dict[str, Any]]) -> list[dict[st
         status = str(item.get("status") or "").strip().lower()
         positions = item.get("positions") or []
 
-        ts_inicio = _parse_lima_dt(item.get("start"), assume_utc=False)
-        if ts_inicio is None and positions:
+        ts_inicio = None
+        if positions and isinstance(positions[0], dict):
             ts_inicio = _parse_lima_dt(positions[0].get("t"), assume_utc=False)
+        if ts_inicio is None:
+            ts_inicio = _parse_lima_dt(_extract_time_field(item.get("start")), assume_utc=False)
         if ts_inicio is None or ts_inicio > CUTOFF_END_LIMA:
             continue
 
@@ -340,16 +393,18 @@ def _extract_tramos(code: str, hist_items: list[dict[str, Any]]) -> list[dict[st
             if gnss == "con ubicación" or gnss == "con ubicacion" or sats > 0:
                 valid_gps += 1
 
-        stats = item.get("stats") or {}
+        stats = _stats_to_dict(item.get("stats"))
         dist_km = _parse_float(stats.get("distance") or item.get("distance"))
         if dist_km is None and len(odometers) >= 2:
             delta = odometers[-1] - odometers[0]
             if 0.0 <= delta <= 1500.0:
                 dist_km = delta
 
-        dur_sec = _parse_float(stats.get("duration_seconds") or item.get("duration_seconds"))
+        dur_sec = _parse_duration_sec(
+            stats.get("duration") or stats.get("duration_seconds") or item.get("duration_seconds")
+        )
         if dur_sec is None:
-            ts_fin = _parse_lima_dt(item.get("end"), assume_utc=False)
+            ts_fin = _parse_lima_dt(_extract_time_field(item.get("end")), assume_utc=False)
             if ts_fin is not None and ts_fin >= ts_inicio:
                 dur_sec = (ts_fin - ts_inicio).total_seconds()
         dur_sec = max(0.0, dur_sec or 0.0)
@@ -486,7 +541,7 @@ def run_ingestion(
         all_tramos.extend(tramos)
         all_eventos.extend(eventos)
 
-        if idx % 10 == 0 or idx == len(codes):
+        if idx <= 5 or idx % 5 == 0 or idx == len(codes):
             logger.info("Progreso: %d/%d unidades | tramos=%d | eventos=%d", idx, len(codes), len(all_tramos), len(all_eventos))
 
     tramos_path = DATA_RAW_DIR / "gps_tramos.parquet"
@@ -515,8 +570,8 @@ def main() -> None:
     parser.add_argument("--excel", type=Path, default=DATA_RAW_DIR / DEFAULT_EXCEL_NAME)
     parser.add_argument("--limit", type=int, default=None, help="Lote piloto (ej. 5 o 50 unidades)")
     parser.add_argument("--codes", type=str, default=None, help="Lista separada por comas de códigos")
-    parser.add_argument("--pause", type=float, default=1.7, help="Pausa entre requests en segundos (~35 req/min)")
-    parser.add_argument("--chunk-days", type=float, default=14.0, help="Tamaño máximo de ventana por petición en días")
+    parser.add_argument("--pause", type=float, default=0.5, help="Pausa entre requests en segundos")
+    parser.add_argument("--chunk-days", type=float, default=3.0, help="Tamaño máximo de ventana por petición en días")
     parser.add_argument("--force", action="store_true", help="Ignorar caché local por unidad")
     parser.add_argument("--upload-azure", action="store_true", help="Subir Parquets y log al contenedor privado raw en Azure")
     parser.add_argument("--azure-raw-container", type=str, default="raw")
