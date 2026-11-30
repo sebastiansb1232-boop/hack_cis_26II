@@ -14,7 +14,6 @@
 
   <p>
     <img src="https://img.shields.io/badge/HACK%5BCIS%5D_UNI-2026-0F172A?style=for-the-badge&logo=sparkles&logoColor=38BDF8" alt="HACK[CIS] UNI 2026" />
-    <img src="https://img.shields.io/badge/Spec-v1.7-2563EB?style=for-the-badge" alt="Spec v1.7" />
     <img src="https://img.shields.io/badge/Privacidad-Ley_29733-0EA5E9?style=for-the-badge&logo=shield&logoColor=white" alt="Ley 29733" />
   </p>
 
