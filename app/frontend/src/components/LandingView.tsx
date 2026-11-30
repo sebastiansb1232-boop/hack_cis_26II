@@ -1,24 +1,91 @@
-import { ArrowDown, ArrowRight, Lock, Shield, Sparkles, Wifi } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ArrowDown,
+  ArrowRight,
+  Lock,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Wifi,
+} from "lucide-react";
 import { GostiLogo } from "./GostiLogo";
 
 interface LandingViewProps {
   onEnterLogin: () => void;
 }
 
+type LandingSectionId = "inicio" | "como-funciona" | "privacidad";
+
+const SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
+  { id: "inicio", label: "Inicio" },
+  { id: "como-funciona", label: "Cómo funciona" },
+  { id: "privacidad", label: "Privacidad" },
+];
+
 export function LandingView({ onEnterLogin }: LandingViewProps) {
+  const [activeSection, setActiveSection] =
+    useState<LandingSectionId>("inicio");
+
+  useEffect(() => {
+    const elements = SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => el !== null
+    );
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveSection(visible[0].target.id as LandingSectionId);
+        }
+      },
+      {
+        rootMargin: "-25% 0px -45% 0px",
+        threshold: [0.1, 0.35, 0.6],
+      }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  function scrollToSection(id: LandingSectionId) {
+    setActiveSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  }
+
   return (
     <div className="landing-page">
       <div className="landing-glow" aria-hidden="true" />
 
       <header className="landing-nav">
-        <a href="#inicio" style={{ textDecoration: "none" }}>
+        <a
+          href="#inicio"
+          onClick={(e) => {
+            e.preventDefault();
+            scrollToSection("inicio");
+          }}
+          style={{ textDecoration: "none" }}
+        >
           <GostiLogo variant="dark" size="sm" />
         </a>
 
         <nav className="landing-links" aria-label="Navegación de inicio">
-          <a href="#inicio">Inicio</a>
-          <a href="#como-funciona">Cómo funciona</a>
-          <a href="#privacidad">Privacidad</a>
+          {SECTIONS.map((sec) => (
+            <a
+              key={sec.id}
+              href={`#${sec.id}`}
+              className={activeSection === sec.id ? "active" : ""}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection(sec.id);
+              }}
+            >
+              {sec.label}
+            </a>
+          ))}
         </nav>
 
         <div className="landing-actions">
@@ -39,6 +106,25 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           </button>
         </div>
       </header>
+
+      {/* Scrollspy lateral derecho estilo Kandace */}
+      <aside className="landing-scrollspy" aria-label="Indicador de sección">
+        {SECTIONS.map((sec) => {
+          const isActive = activeSection === sec.id;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              className={`scrollspy-item ${isActive ? "active" : ""}`}
+              onClick={() => scrollToSection(sec.id)}
+              aria-label={`Ir a ${sec.label}`}
+            >
+              <span className="scrollspy-label">{sec.label}</span>
+              <span className="scrollspy-dot" />
+            </button>
+          );
+        })}
+      </aside>
 
       <main id="inicio" className="landing-hero">
         <span className="landing-pill">
@@ -71,20 +157,29 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             Ingresar a Gosti
             <ArrowRight size={16} />
           </button>
-          <a href="#como-funciona" className="landing-btn-outline landing-btn-lg">
+          <button
+            type="button"
+            className="landing-btn-outline landing-btn-lg"
+            onClick={() => scrollToSection("como-funciona")}
+          >
             Descubre cómo funciona
             <ArrowDown size={15} />
-          </a>
+          </button>
         </div>
       </main>
 
       <section id="como-funciona" className="landing-section">
+        <div className="landing-section-head">
+          <span className="landing-pill">FLUJO OPERATIVO PREVENTIVO</span>
+          <h2>De la telemetría a una gestión humana efectiva</h2>
+        </div>
+
         <div className="landing-grid">
           <article className="landing-feature-card">
             <div className="landing-feature-icon">
               <Sparkles size={18} color="#38BDF8" />
             </div>
-            <h2>Priorización preventiva (Top 20%)</h2>
+            <h3>1. Priorización preventiva (Top 20%)</h3>
             <p>
               Combina historial de pagos y telemetría GPS al corte para detectar contratos en riesgo antes de que superen los 7 días de atraso.
             </p>
@@ -94,35 +189,59 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <div className="landing-feature-icon">
               <Wifi size={18} color="#38BDF8" />
             </div>
-            <h2>Semáforo Anti-Ghosting y 3 Carriles</h2>
+            <h3>2. Semáforo Anti-Ghosting y 3 Carriles</h3>
             <p>
               Separa salud del activo, estrés de flujo y telemetría. Sugiere la franja histórica con menor fricción vial y el guion adecuado de contacto.
             </p>
           </article>
 
-          <article id="privacidad" className="landing-feature-card">
+          <article className="landing-feature-card">
             <div className="landing-feature-icon">
               <Shield size={18} color="#38BDF8" />
             </div>
-            <h2>Escudo Anti-Fricción y Ley 29733</h2>
+            <h3>3. Escudo Anti-Fricción</h3>
             <p>
-              Protege cuotas prepagadas y fallas técnicas al día. Todo acceso a datos exige autenticación obligatoria sin exponer direcciones ni coordenadas en listados.
+              Protege cuotas prepagadas (total o solo semana 45) y fallas técnicas GPS al día para no incomodar ni desgastar la relación con el conductor.
             </p>
           </article>
         </div>
       </section>
 
+      <section id="privacidad" className="landing-section" style={{ paddingBottom: 40 }}>
+        <div className="landing-privacy-card">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <div className="landing-feature-icon" style={{ marginBottom: 0 }}>
+              <ShieldCheck size={18} color="#38BDF8" />
+            </div>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#FFFFFF" }}>
+              Privacidad y cumplimiento Ley N.° 29733
+            </h2>
+          </div>
+          <p style={{ margin: 0, color: "#94A3B8", fontSize: 14, lineHeight: 1.6 }}>
+            Gosti opera sobre datos procesados al corte en almacenamiento privado y exige autenticación obligatoria antes de consultar cualquier contrato. Nunca se exponen direcciones ni coordenadas en listados, y ningún silencio GPS se asume como inactividad.
+          </p>
+        </div>
+      </section>
+
+      {/* Gosti pixel art caminando lento, parándose a pensar y siguiendo su camino */}
       <div className="landing-footer-track" aria-hidden="true">
-        <img
-          src="/gosti-mascot.png"
-          alt=""
-          className="landing-footer-walker"
-        />
+        <div className="landing-footer-walker-wrap">
+          <span className="gosti-thought-bubble">...</span>
+          <img
+            src="/gosti-mascot.png"
+            alt=""
+            className="landing-footer-walker"
+          />
+        </div>
       </div>
 
       <footer className="landing-footer">
-        <span>Gosti · Anticipa el riesgo. Acompaña a tiempo.</span>
-        <span>HACK[CIS] UNI 2026 · Millennium</span>
+        <span>
+          <strong>Gosti</strong> · Anticipa el riesgo. Acompaña a tiempo.
+        </span>
+        <span>
+          Desarrollado por <strong>El Dorado y Asociados</strong> · HACK[CIS] UNI 2026 · Reto Millennium
+        </span>
       </footer>
     </div>
   );
