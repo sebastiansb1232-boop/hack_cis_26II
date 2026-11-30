@@ -228,7 +228,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         <div className="landing-footer-walker-wrap">
           <span className="gosti-thought-bubble">...</span>
           <img
-            src="/gosti-mascot.png"
+            src="/gosti-mascot.svg"
             alt=""
             className="landing-footer-walker"
           />
