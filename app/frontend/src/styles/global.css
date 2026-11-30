@@ -937,6 +937,12 @@ button {
   display: grid;
   place-items: center;
   margin-bottom: 24px;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.landing-orb-wrap.hero-gosti-exit {
+  opacity: 0;
+  transform: translateX(180px) scale(0.82);
 }
 
 .landing-hero-img {
@@ -968,10 +974,65 @@ button {
 .landing-section {
   position: relative;
   z-index: 2;
-  max-width: 1120px;
+  max-width: 1020px;
   width: 100%;
   margin: 0 auto;
-  padding: 36px 24px 52px;
+  padding: 56px 24px 64px;
+}
+
+.landing-section-full {
+  min-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Gosti acompañante entrando/saliendo por los márgenes laterales en escritorio */
+.gosti-companion {
+  position: fixed;
+  top: 50%;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.gosti-companion-left {
+  left: 22px;
+  transform: translate(-140px, -50%) scale(0.85);
+}
+
+.gosti-companion-left.is-active {
+  opacity: 1;
+  transform: translate(0, -50%) scale(1);
+}
+
+.gosti-companion-right {
+  right: 54px;
+  transform: translate(140px, -50%) scale(0.85);
+}
+
+.gosti-companion-right.is-active {
+  opacity: 1;
+  transform: translate(0, -50%) scale(1);
+}
+
+.gosti-companion-img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  animation: gostiFloat 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 12px 22px rgba(15, 23, 42, 0.55));
+}
+
+.gosti-companion-img.flipped {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 1240px) {
+  .gosti-companion {
+    display: none;
+  }
 }
 
 .landing-section-head {

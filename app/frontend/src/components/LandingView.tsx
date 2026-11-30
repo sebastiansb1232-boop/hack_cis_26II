@@ -172,7 +172,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, elige el mejor momento para acompañar y evita el ghosting.
         </p>
 
-        <div className="landing-orb-wrap">
+        <div
+          className={`landing-orb-wrap ${
+            activeSection !== "inicio" ? "hero-gosti-exit" : ""
+          }`}
+        >
           <img
             src="/gosti-hero.png"
             alt="Mascota oficial de Gosti saludando"
@@ -200,7 +204,26 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </main>
 
-      <section id="como-funciona" className="landing-section">
+      {/* Gosti acompañante que se desliza por los márgenes según la sección activa */}
+      <div
+        className={`gosti-companion gosti-companion-left ${
+          activeSection === "como-funciona" ? "is-active" : ""
+        }`}
+        aria-hidden="true"
+      >
+        <img src="/gosti-hero.png" alt="" className="gosti-companion-img" />
+      </div>
+
+      <div
+        className={`gosti-companion gosti-companion-right ${
+          activeSection === "privacidad" ? "is-active" : ""
+        }`}
+        aria-hidden="true"
+      >
+        <img src="/gosti-hero.png" alt="" className="gosti-companion-img flipped" />
+      </div>
+
+      <section id="como-funciona" className="landing-section landing-section-full">
         <div className="landing-section-head">
           <span className="landing-pill">FLUJO OPERATIVO PREVENTIVO</span>
           <h2>De la telemetría a una gestión humana efectiva</h2>
@@ -254,7 +277,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </section>
 
-      <section id="privacidad" className="landing-section" style={{ paddingBottom: 40 }}>
+      <section id="privacidad" className="landing-section landing-section-full" style={{ paddingBottom: 60 }}>
         <div
           data-reveal-id="privacy"
           className={`landing-privacy-card reveal-card reveal-left ${
