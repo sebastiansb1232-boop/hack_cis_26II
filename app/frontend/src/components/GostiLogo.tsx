@@ -17,7 +17,7 @@ export function GostiLogo({
   return (
     <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
       <img
-        src="/gosti-mascot.png"
+        src="/gosti-mascot.svg"
         alt="Gosti"
         width={iconSize}
         height={iconSize}

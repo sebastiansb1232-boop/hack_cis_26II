@@ -7,7 +7,7 @@ Consulta [AGENTS.md](AGENTS.md) y `docs/` (especificación congelada **v1.7**) c
 
 ```text
 app/
-  frontend/    Frontend Gosti (React + TypeScript + Vite) + dev-mock-server.mjs
+  frontend/    Frontend Gosti (React + TypeScript + Vite) + dev-mock-server.mjs + DESIGN.md
   backend/     Espacio para el backend FastAPI v1.7 (/api/v1/* con Bearer obligatorio)
 ml/            Pipeline batch Data & ML (LightGBM, SHAP, 3 Carriles, Escudo)
 mocks/         JSON sintéticos de contrato (sin datos reales)
