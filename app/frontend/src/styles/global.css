@@ -937,12 +937,14 @@ button {
   display: grid;
   place-items: center;
   margin-bottom: 24px;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  transition-delay: 0.22s;
 }
 
 .landing-orb-wrap.hero-gosti-exit {
   opacity: 0;
   transform: translateX(180px) scale(0.82);
+  transition-delay: 0s;
 }
 
 .landing-hero-img {
@@ -974,7 +976,7 @@ button {
 .landing-section {
   position: relative;
   z-index: 2;
-  max-width: 1020px;
+  max-width: 960px;
   width: 100%;
   margin: 0 auto;
   padding: 56px 24px 64px;
@@ -987,39 +989,42 @@ button {
   justify-content: center;
 }
 
-/* Gosti acompañante entrando/saliendo por los márgenes laterales en escritorio */
+/* Gosti acompañante entrando/saliendo por los márgenes laterales (nunca 2 a la vez) */
 .gosti-companion {
   position: fixed;
-  top: 50%;
+  top: 46%;
   z-index: 15;
   pointer-events: none;
   opacity: 0;
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  transition-delay: 0s;
 }
 
 .gosti-companion-left {
-  left: 22px;
+  left: 24px;
   transform: translate(-140px, -50%) scale(0.85);
 }
 
 .gosti-companion-left.is-active {
   opacity: 1;
   transform: translate(0, -50%) scale(1);
+  transition-delay: 0.24s;
 }
 
 .gosti-companion-right {
-  right: 54px;
+  right: 64px;
   transform: translate(140px, -50%) scale(0.85);
 }
 
 .gosti-companion-right.is-active {
   opacity: 1;
   transform: translate(0, -50%) scale(1);
+  transition-delay: 0.24s;
 }
 
 .gosti-companion-img {
-  width: 96px;
-  height: 96px;
+  width: 92px;
+  height: 92px;
   object-fit: contain;
   animation: gostiFloat 3.4s ease-in-out infinite;
   filter: drop-shadow(0 12px 22px rgba(15, 23, 42, 0.55));
@@ -1037,58 +1042,69 @@ button {
 
 .landing-section-head {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
 }
 
 .landing-section-head h2 {
-  margin: 12px 0 0;
-  font-size: 24px;
+  margin: 14px 0 0;
+  font-size: clamp(24px, 3vw, 32px);
   font-weight: 700;
-  color: #FFFFFF;
+  color: #F8FAFC;
 }
 
 .landing-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px;
 }
 
 .landing-feature-card {
-  background-color: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  background-color: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: var(--radius-md);
-  padding: 20px;
+  padding: 26px 22px;
 }
 
 .landing-feature-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  background-color: rgba(56, 189, 248, 0.12);
+  background-color: rgba(56, 189, 248, 0.14);
   display: grid;
   place-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .landing-feature-card h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
+  margin: 0 0 10px;
+  font-size: 17px;
   font-weight: 700;
+  line-height: 1.35;
   color: #FFFFFF;
 }
 
 .landing-feature-card p {
   margin: 0;
-  font-size: 13px;
-  color: #94A3B8;
-  line-height: 1.5;
+  font-size: 14.5px;
+  color: #CBD5E1;
+  line-height: 1.65;
 }
 
 .landing-privacy-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 58, 138, 0.28) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 58, 138, 0.32) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 30px 32px;
+}
+
+.landing-privacy-card h2 {
+  font-size: 20px !important;
+}
+
+.landing-privacy-card p {
+  font-size: 15.5px !important;
+  color: #CBD5E1 !important;
+  line-height: 1.7 !important;
 }
 
 /* Lazy reveal desde los costados */
