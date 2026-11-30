@@ -1,0 +1,37 @@
+:root {
+  /* Paleta oficial Gosti */
+  --gosti-blue: #2563EB;
+  --gosti-blue-hover: #1D4ED8;
+  --gosti-sky: #38BDF8;
+  --gosti-sky-bg: #EFF6FF;
+  --gosti-deep: #0F172A;
+  --gosti-bg: #F6F9FC;
+  --gosti-white: #FFFFFF;
+  --gosti-border: #E2E8F0;
+
+  /* Texto */
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+
+  /* Estados semánticos */
+  --danger-bg: #FEF2F2;
+  --danger-border: #FECACA;
+  --danger-text: #B91C1C;
+
+  --warn-bg: #FFFBEB;
+  --warn-border: #FDE68A;
+  --warn-text: #B45309;
+
+  --success-bg: #ECFDF5;
+  --success-border: #A7F3D0;
+  --success-text: #047857;
+
+  --neutral-bg: #F1F5F9;
+  --neutral-border: #CBD5E1;
+  --neutral-text: #475569;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}

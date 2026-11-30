@@ -1,0 +1,146 @@
+import { useState, type FormEvent } from "react";
+import { AlertCircle, ArrowLeft, Loader2, Lock } from "lucide-react";
+import { ApiError, api } from "../api/client";
+import { GostiLogo } from "./GostiLogo";
+
+interface LoginViewProps {
+  onSuccess: () => void;
+  onBack?: () => void;
+  sessionMessage?: string | null;
+}
+
+export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!username.trim() || !password) {
+      setError("Ingresa tu usuario y contraseña para continuar.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      await api.login(username.trim(), password);
+      onSuccess();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setError("Usuario o contraseña incorrectos. Verifica tus credenciales.");
+        } else if (err.status === 0) {
+          setError(err.message);
+        } else {
+          setError(err.message || "No se pudo iniciar sesión.");
+        }
+      } else {
+        setError("Ocurrió un error inesperado al iniciar sesión.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="login-page">
+      <section className="login-card" aria-label="Inicio de sesión en Gosti">
+        <div className="login-brand">
+          <GostiLogo variant="light" size="lg" />
+          <p className="login-descriptor">Inteligencia preventiva</p>
+          <p className="login-tagline">Anticipa el riesgo. Acompaña a tiempo.</p>
+        </div>
+
+        {sessionMessage && (
+          <div className="alert-banner warn" style={{ marginBottom: 16 }}>
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span>{sessionMessage}</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="alert-banner danger" role="alert" style={{ marginBottom: 16 }}>
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <div className="field-group">
+            <label htmlFor="gosti-user">Usuario</label>
+            <input
+              id="gosti-user"
+              className="input"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Ingresa tu usuario"
+              disabled={loading}
+            />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="gosti-pass">Contraseña</label>
+            <input
+              id="gosti-pass"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Ingresa tu contraseña"
+              disabled={loading}
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            style={{ width: "100%", marginTop: 8 }}
+            disabled={loading}
+          >
+            {loading ? (
+              <>
+                <Loader2 size={16} />
+                Verificando acceso...
+              </>
+            ) : (
+              <>
+                <Lock size={16} />
+                Ingresar a Gosti
+              </>
+            )}
+          </button>
+        </form>
+
+        <p
+          style={{
+            marginTop: 20,
+            marginBottom: 0,
+            fontSize: 12,
+            color: "var(--text-muted)",
+            textAlign: "center",
+          }}
+        >
+          El Dorado y Asociados · Reto Millennium
+        </p>
+
+        {onBack && (
+          <div style={{ marginTop: 12, textAlign: "center" }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onBack}
+            >
+              <ArrowLeft size={14} />
+              Volver al inicio
+            </button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

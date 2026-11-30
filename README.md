@@ -1,16 +1,39 @@
-# Alertas de cobranzas (reto "Del volante a la cuota")
+# Gosti — Inteligencia preventiva para cobranzas (Reto "Del volante a la cuota")
 
-Esqueleto para predecir contratos de leasing con 7+ días de atraso y dar a cobranzas motivo y acción.
-**Hoy usa solo datos de ejemplo inventados.**
+Solución de **El Dorado y Asociados** para **Millennium** (**HACK[CIS] UNI 2026**).
+Consulta [AGENTS.md](AGENTS.md) y `docs/` (especificación congelada **v1.7**) como fuentes de verdad del proyecto.
 
+## Estructura principal del repositorio
+
+```text
+app/
+  frontend/    Frontend Gosti (React + TypeScript + Vite) + dev-mock-server.mjs
+  backend/     Espacio para el backend FastAPI v1.7 (/api/v1/* con Bearer obligatorio)
+ml/            Pipeline batch Data & ML (LightGBM, SHAP, 3 Carriles, Escudo)
+mocks/         JSON sintéticos de contrato (sin datos reales)
+config/        Reglas de cobranza y guiones
+docs/          Documentación técnica y arquitectura v1.7 (fuente de verdad)
+scripts/       Descarga batch controlada desde Millennium Tracker API v1
+tests/         Tests del pipeline ML
+data/          Datos locales/privados (ignorados por git)
+api/, web/, explorer/   Carpetas heredadas del esqueleto inicial
 ```
-api/       FastAPI (alertas, contrato, estado)
-web/       Frontend estático (HTML/CSS/JS)
-modelo/    Placeholder del modelo
-scripts/   descargar.py (API del reto, con límite de peticiones)
-data/      Datos locales (ignorados por git)
-render.yaml
+
+## Levantar Frontend Gosti en local (con Mock API)
+
+```powershell
+# Terminal 1
+cd app\frontend
+node dev-mock-server.mjs
+
+# Terminal 2 (en Windows usar npm.cmd / npx.cmd)
+cd app\frontend
+npm.cmd install
+npm.cmd run dev        # http://127.0.0.1:5173 (usuario dev: demo / demo)
 ```
+
+---
+*(Notas heredadas del esqueleto inicial abajo)*
 
 ## ⚠️ Datos confidenciales (Ley 29733)
 - NO subas datos reales ni claves al repositorio. `data/` y `.env` están en `.gitignore`.

@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.5",
+  "fecha_corte_inferencia": "2026-11-01",
+  "regla_negocio_activa": "R1_BASE",
+  "modo_pipeline": "PAGOS_Y_GPS_DEMO",
+  "total_contratos_evaluados": 492,
+  "total_cuotas_evaluadas": 984,
+  "contratos_top_20": 98,
+  "alertas_invisibles_gps": 21,
+  "escudo_antifriccion": {
+    "cuotas_prepagadas_csv_cero": 14,
+    "contratos_prepagado_total": 2,
+    "contratos_prepagado_parcial_sem45": 10,
+    "contratos_silencio_gps_tecnico": 6
+  },
+  "metricas_validacion": {
+    "esquema_validacion": "rolling_origin_semanal",
+    "ventana_cortes_historicos": "2026-10-04 a 2026-10-18 (etiquetas observables al 2026-11-01)",
+    "recall_top20_global_solo_pagos": 0.5904,
+    "recall_top20_global_pagos_y_gps": null,
+    "recall_top20_nuevos_solo_pagos": 0.3412,
+    "recall_top20_nuevos_pagos_y_gps": null,
+    "roc_auc_solo_pagos": 0.8737,
+    "roc_auc_pagos_y_gps": null,
+    "uplift_global_pp": null,
+    "uplift_nuevos_episodios_pp": null
+  },
+  "distribucion_carriles": {
+    "SALUD_ACTIVO": 28,
+    "ESTRES_FLUJO": 52,
+    "TELEMETRIA_CONTROL": 18
+  },
+  "hallazgo_bonus": {
+    "titulo": "Paradoja de antigüedad (>12 meses) y señal temprana del pago fragmentado",
+    "descripcion": "En el historial de pagos al 01/11/2026, el atraso >=7 días crece 2.5x tras el primer año (10.25% en cuotas 1-12 vs. 25.83% en cuotas 53+) y dividir una cuota en >1 pago multiplica el riesgo semanal de 18.56% a 46.55%. Cruce completo con eventos GPS pendiente de corrida final."
+  }
+}

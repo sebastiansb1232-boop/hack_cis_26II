@@ -1,0 +1,390 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, auth } from "./api/client";
+import { AgendaView, type AgendaFiltersState } from "./components/AgendaView";
+import { CarteraView } from "./components/CarteraView";
+import { Layout, type NavSection } from "./components/Layout";
+import { LandingView } from "./components/LandingView";
+import { LoginView } from "./components/LoginView";
+import { ResumenView } from "./components/ResumenView";
+import type {
+  AlertaContrato,
+  ContratoDetalle,
+  GestionHumana,
+  HealthResponse,
+  ResumenModelo,
+} from "./types/api";
+
+const DEFAULT_FILTERS: AgendaFiltersState = {
+  tab: "prioridad_alta",
+  carril: "",
+  prioridad: "",
+  franja: "",
+  canal: "",
+  soloInvisible: false,
+  sortBy: "probabilidad",
+};
+
+export function App() {
+  const [token, setToken] = useState<string | null>(() => auth.getToken());
+  const [showLogin, setShowLogin] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState<string | null>(null);
+  const [section, setSection] = useState<NavSection>("agenda");
+
+  // Header & health
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthError, setHealthError] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Agenda
+  const [filters, setFilters] = useState<AgendaFiltersState>(DEFAULT_FILTERS);
+  const [agendaItems, setAgendaItems] = useState<AlertaContrato[]>([]);
+  const [agendaLoading, setAgendaLoading] = useState(false);
+  const [agendaError, setAgendaError] = useState<string | null>(null);
+
+  // Contrato seleccionado (escenario central + panel derecho)
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<ContratoDetalle | null>(
+    null
+  );
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [showTrayecto, setShowTrayecto] = useState(false);
+  const [trayectoDias, setTrayectoDias] = useState<7 | 14>(7);
+  const [trayectoLoading, setTrayectoLoading] = useState(false);
+  const [trayectoError, setTrayectoError] = useState<string | null>(null);
+
+  // Resumen & Cartera (cartera se carga bajo demanda al entrar en la pestaña)
+  const [resumen, setResumen] = useState<ResumenModelo | null>(null);
+  const [resumenLoading, setResumenLoading] = useState(false);
+  const [resumenError, setResumenError] = useState<string | null>(null);
+  const [carteraAlertas, setCarteraAlertas] = useState<AlertaContrato[]>([]);
+  const [protegidos, setProtegidos] = useState<AlertaContrato[]>([]);
+  const [carteraLoading, setCarteraLoading] = useState(false);
+
+  useEffect(() => {
+    const onExpired = () => {
+      setToken(null);
+      setShowLogin(true);
+      setSelectedId(null);
+      setSelectedDetail(null);
+      setSessionMessage("Tu sesión expiró. Ingresa nuevamente para continuar.");
+    };
+    window.addEventListener("gosti:session-expired", onExpired);
+    return () => window.removeEventListener("gosti:session-expired", onExpired);
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    api
+      .health(controller.signal)
+      .then((data) => {
+        setHealth(data);
+        setHealthError(false);
+      })
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setHealthError(true);
+      });
+    return () => controller.abort();
+  }, [token]);
+
+  const fetchResumen = useCallback(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    setResumenLoading(true);
+    setResumenError(null);
+    api
+      .resumen(controller.signal)
+      .then((data) => setResumen(data))
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setResumenError(
+          err instanceof Error ? err.message : "No se pudo cargar el resumen."
+        );
+      })
+      .finally(() => setResumenLoading(false));
+    return () => controller.abort();
+  }, [token]);
+
+  const fetchAgenda = useCallback(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    setAgendaLoading(true);
+    setAgendaError(null);
+
+    const isEscudo = filters.tab === "escudo";
+    const wantsAllPriorities =
+      filters.prioridad !== "" ||
+      filters.tab !== "prioridad_alta" ||
+      searchQuery.trim() !== "";
+
+    api
+      .alertas(
+        isEscudo
+          ? {
+              solo_protegidos: true,
+              q: searchQuery.trim() || undefined,
+            }
+          : {
+              solo_top20: !wantsAllPriorities,
+              carril: filters.carril || undefined,
+              franja: filters.franja || undefined,
+              canal: filters.canal || undefined,
+              alerta_invisible: filters.soloInvisible ? true : undefined,
+              q: searchQuery.trim() || undefined,
+            },
+        controller.signal
+      )
+      .then((res) => {
+        setAgendaItems(res.items);
+        setSelectedId((curr) =>
+          curr && res.items.some((i) => i.id_contrato === curr)
+            ? curr
+            : res.items[0]?.id_contrato ?? null
+        );
+      })
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setAgendaError(
+          err instanceof Error ? err.message : "No se pudieron cargar las alertas."
+        );
+      })
+      .finally(() => setAgendaLoading(false));
+
+    return () => controller.abort();
+  }, [token, filters, searchQuery]);
+
+  useEffect(() => {
+    if (!token) return;
+    return fetchResumen();
+  }, [token, fetchResumen]);
+
+  useEffect(() => {
+    if (!token) return;
+    return fetchAgenda();
+  }, [token, fetchAgenda]);
+
+  // Carga diferida de Cartera solo cuando el usuario navega a Cartera
+  useEffect(() => {
+    if (!token || section !== "cartera") return;
+    const controller = new AbortController();
+    setCarteraLoading(true);
+    Promise.all([
+      api.alertas({ solo_top20: true }, controller.signal),
+      api.alertas({ solo_protegidos: true }, controller.signal),
+    ])
+      .then(([topRes, protRes]) => {
+        setCarteraAlertas(topRes.items);
+        setProtegidos(protRes.items);
+      })
+      .catch(() => {
+        // Manejado silenciosamente si fue abortado
+      })
+      .finally(() => setCarteraLoading(false));
+    return () => controller.abort();
+  }, [token, section]);
+
+  // Cargar detalle del contrato seleccionado para el escenario visual y panel derecho
+  useEffect(() => {
+    if (!token || !selectedId) {
+      setSelectedDetail(null);
+      setDetailError(null);
+      return;
+    }
+    const controller = new AbortController();
+    const summary = agendaItems.find((a) => a.id_contrato === selectedId) ?? null;
+    if (summary) setSelectedDetail(summary);
+    setDetailLoading(true);
+    setDetailError(null);
+    setShowTrayecto(false);
+    setTrayectoError(null);
+
+    api
+      .contrato(selectedId, {}, controller.signal)
+      .then((data) => setSelectedDetail(data))
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setDetailError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar el detalle del contrato."
+        );
+      })
+      .finally(() => setDetailLoading(false));
+
+    return () => controller.abort();
+  }, [token, selectedId]);
+
+  async function handleLoadTrayecto(dias: 7 | 14) {
+    if (!selectedId) return;
+    setShowTrayecto(true);
+    setTrayectoDias(dias);
+    setTrayectoLoading(true);
+    setTrayectoError(null);
+    try {
+      const data = await api.contrato(selectedId, {
+        incluir_trayecto: true,
+        dias,
+      });
+      setSelectedDetail(data);
+    } catch (err) {
+      setTrayectoError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar el recorrido histórico."
+      );
+    } finally {
+      setTrayectoLoading(false);
+    }
+  }
+
+  function handleLoginSuccess() {
+    setSessionMessage(null);
+    setShowLogin(false);
+    setToken(auth.getToken());
+    setSection("agenda");
+  }
+
+  function handleLogout() {
+    auth.logout();
+    setToken(null);
+    setShowLogin(false);
+    setSelectedId(null);
+    setSelectedDetail(null);
+    setAgendaItems([]);
+    setResumen(null);
+    setCarteraAlertas([]);
+    setProtegidos([]);
+    setSessionMessage(null);
+  }
+
+  function handleGestionSaved(idContrato: string, gestion: GestionHumana) {
+    const patchList = (list: AlertaContrato[]) =>
+      list.map((item) =>
+        item.id_contrato === idContrato
+          ? { ...item, gestion_humana: gestion }
+          : item
+      );
+    setAgendaItems(patchList);
+    setCarteraAlertas(patchList);
+    setProtegidos(patchList);
+    setSelectedDetail((prev) =>
+      prev && prev.id_contrato === idContrato
+        ? { ...prev, gestion_humana: gestion }
+        : prev
+    );
+  }
+
+  function handleSearchChange(q: string) {
+    setSearchQuery(q);
+    if (q.trim() && section !== "agenda") {
+      setSection("agenda");
+    }
+  }
+
+  if (!token) {
+    if (!showLogin && !sessionMessage) {
+      return <LandingView onEnterLogin={() => setShowLogin(true)} />;
+    }
+    return (
+      <LoginView
+        onSuccess={handleLoginSuccess}
+        onBack={() => {
+          setSessionMessage(null);
+          setShowLogin(false);
+        }}
+        sessionMessage={sessionMessage}
+      />
+    );
+  }
+
+  const fechaCorte = resumen?.fecha_corte_inferencia ?? "2026-11-01";
+
+  return (
+    <Layout
+      activeSection={section}
+      onNavigate={setSection}
+      searchQuery={searchQuery}
+      onSearchChange={handleSearchChange}
+      fechaCorte={fechaCorte}
+      health={health}
+      healthError={healthError}
+      username={auth.getUser() ?? "Gestor"}
+      onLogout={handleLogout}
+    >
+      {section === "agenda" && (
+        <AgendaView
+          items={agendaItems}
+          loading={agendaLoading}
+          error={agendaError}
+          searchQuery={searchQuery}
+          filters={filters}
+          selectedId={selectedId}
+          selectedDetail={selectedDetail}
+          detailLoading={detailLoading}
+          detailError={detailError}
+          showTrayecto={showTrayecto}
+          trayectoDias={trayectoDias}
+          trayectoLoading={trayectoLoading}
+          trayectoError={trayectoError}
+          resumen={resumen}
+          fechaCorte={fechaCorte}
+          onChangeFilters={setFilters}
+          onResetFilters={() => {
+            setFilters(DEFAULT_FILTERS);
+            setSearchQuery("");
+          }}
+          onSelectContract={setSelectedId}
+          onLoadTrayecto={handleLoadTrayecto}
+          onHideTrayecto={() => setShowTrayecto(false)}
+          onGestionSaved={handleGestionSaved}
+          onRetry={fetchAgenda}
+        />
+      )}
+
+      {section === "cartera" && (
+        <CarteraView
+          allAlertas={carteraAlertas}
+          protegidos={protegidos}
+          resumen={resumen}
+          loading={carteraLoading || resumenLoading}
+          onOpenLaneInAgenda={(carril) => {
+            setFilters({
+              ...DEFAULT_FILTERS,
+              tab: "prioridad_alta",
+              carril,
+            });
+            setSection("agenda");
+          }}
+          onOpenEscudoInAgenda={() => {
+            setFilters({
+              ...DEFAULT_FILTERS,
+              tab: "escudo",
+            });
+            setSection("agenda");
+          }}
+          onSelectContract={(id) => {
+            setFilters({
+              ...DEFAULT_FILTERS,
+              tab: "escudo",
+            });
+            setSelectedId(id);
+            setSection("agenda");
+          }}
+        />
+      )}
+
+      {section === "resumen" && (
+        <ResumenView
+          resumen={resumen}
+          loading={resumenLoading}
+          error={resumenError}
+          onRetry={fetchResumen}
+        />
+      )}
+    </Layout>
+  );
+}
+
+export default App;

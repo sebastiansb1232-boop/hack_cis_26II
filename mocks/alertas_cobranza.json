@@ -1,0 +1,1011 @@
+{
+  "schema_version": "1.5",
+  "fecha_corte": "2026-11-01",
+  "items": [
+    {
+      "id_contrato": "CLI10027",
+      "codigo_unidad": "DEMOAA1001",
+      "numero_cuota_proxima": 55,
+      "tramo_antiguedad": "53+ (>12 meses)",
+      "probabilidad_atraso": 0.86,
+      "en_top_20": true,
+      "alerta_invisible_gps": true,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "SALUD_ACTIVO",
+      "arquetipo_id": "CAIDA_SUBITA_ACTIVIDAD",
+      "arquetipo_etiqueta": "Caída súbita de actividad operativa",
+      "prioridad": "ALTA",
+      "tono_gestion": "Preventivo / Soporte",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 0,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 5,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 52.4,
+        "km_diarios_base_30d": 148.0,
+        "variacion_km_pct": -64.6,
+        "horas_activas_7d": 14.2,
+        "dias_trabajados_7d": 3,
+        "max_parada_horas_7d": 52.0,
+        "eventos_salud_7d": ["stop_duration (>48h)", "Bateria Baja"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "14:00-17:00",
+        "canal_sugerido": "LLAMADA_PREVENTIVA",
+        "nivel_friccion_vial": "BAJA",
+        "pct_tiempo_en_movimiento_franja": 12.4,
+        "dias_con_cobertura_franja": 11,
+        "dia_habitual_pago": "Miércoles",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "VETERANO_53_PLUS",
+        "cuotas_pagadas": 54,
+        "acuerdos_completados": 2,
+        "oferta_sugerida": "Acuerdo fraccionado exprés + revisión preventiva (alto patrimonio invertido)"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM si el contrato aplica a Asistencia Vial 365 (paso de corriente)",
+          "Verificar disponibilidad de cita en Taller / App Lizzo si el conductor confirma avería"
+        ],
+        "palanca_anti_ghosting": "Iniciar en tono de soporte operativo y validar elegibilidad en CRM antes de hablar de cuota."
+      },
+      "motivos_negocio": [
+        "Unidad con >12 meses de uso (cuota 55) que registró una parada prolongada de 52 horas con GPS activo.",
+        "La actividad diaria disminuyó 64.6% respecto al promedio de los últimos 30 días y presentó alerta de batería baja.",
+        "Mantiene sus pagos al día: alerta temprana detectada únicamente por señales operativas GPS."
+      ],
+      "meta_rescate": {
+        "resumen": "Brecha frente a su línea base puntual: 52.4 km/día recientes vs. 148.0 km/día habituales.",
+        "km_base_puntual_diario": 148.0
+      },
+      "opciones_rescate": [
+        {
+          "id": "SOPORTE_OPERATIVO_PREVENTIVO",
+          "etiqueta": "Contacto de soporte operativo (verificar taller / batería)",
+          "guion_whatsapp": "Hola, notamos que tu unidad registró menor movimiento esta semana y una alerta de batería. ¿Tuviste algún inconveniente con el vehículo? Responde 1: Todo bien, 2: Necesito orientación de soporte/taller, 3: Ver opciones para mi cuota."
+        },
+        {
+          "id": "ACUERDO_EXPRES_VETERANO",
+          "etiqueta": "Acuerdo fraccionado exprés (cliente >12 meses)",
+          "guion_whatsapp": "Hola, por tu trayectoria con nosotros podemos revisar opciones flexibles para tu cuota de esta semana si tu unidad estuvo detenida. Responde 1: Todo bien, 2: Necesito soporte técnico, 3: Revisar acuerdo."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": true,
+        "fecha_corte": "2026-11-01",
+        "dias_consultados": 7,
+        "rango_desde": "2026-10-26",
+        "rango_hasta": "2026-11-01",
+        "puntos_incluidos": 1180,
+        "max_puntos": 1500,
+        "gps_spike_excluidos": 3,
+        "nota_privacidad": "Recorrido histórico sin coordenadas exactas ni direcciones. Segmentos separados por silencio GPS no se unen.",
+        "segmentos": [
+          {
+            "id": "SEG-1",
+            "fecha": "2026-10-26",
+            "hora_inicio": "06:15",
+            "hora_fin": "11:40",
+            "tipo": "drive",
+            "distancia_km": 94.2,
+            "duracion_min": 325,
+            "velocidad_prom_kmh": 26.4,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0625, -77.0365],
+              [-12.0548, -77.0322],
+              [-12.0468, -77.0285],
+              [-12.0412, -77.0194]
+            ]
+          },
+          {
+            "id": "SEG-2",
+            "fecha": "2026-10-27",
+            "hora_inicio": "09:10",
+            "hora_fin": "18:30",
+            "tipo": "stop",
+            "distancia_km": 0,
+            "duracion_min": 560,
+            "velocidad_prom_kmh": 0,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0412, -77.0194]
+            ]
+          },
+          {
+            "id": "SEG-3",
+            "fecha": "2026-10-29",
+            "hora_inicio": "14:20",
+            "hora_fin": "17:05",
+            "tipo": "drive",
+            "distancia_km": 41.8,
+            "duracion_min": 165,
+            "velocidad_prom_kmh": 18.2,
+            "unido_tras_silencio": true,
+            "puntos": [
+              [-12.0581, -77.0512],
+              [-12.0665, -77.0460],
+              [-12.0752, -77.0398]
+            ]
+          },
+          {
+            "id": "SEG-4",
+            "fecha": "2026-10-31",
+            "hora_inicio": "08:05",
+            "hora_fin": "12:10",
+            "tipo": "drive",
+            "distancia_km": 58.6,
+            "duracion_min": 245,
+            "velocidad_prom_kmh": 22.1,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0752, -77.0398],
+              [-12.0844, -77.0332],
+              [-12.0915, -77.0245]
+            ]
+          }
+        ],
+        "eventos": [
+          {
+            "id": "EVT-101",
+            "timestamp_lima": "2026-10-26 11:42",
+            "type": "zone_in",
+            "etiqueta": "Ingreso a zona operativa registrada (zone_in)",
+            "posicion": [-12.0412, -77.0194]
+          },
+          {
+            "id": "EVT-102",
+            "timestamp_lima": "2026-10-27 09:10",
+            "type": "stop_duration",
+            "etiqueta": "Parada prolongada continua (52 h acumuladas entre 27 y 29 oct)",
+            "posicion": [-12.0412, -77.0194]
+          },
+          {
+            "id": "EVT-103",
+            "timestamp_lima": "2026-10-28 16:05",
+            "type": "custom",
+            "etiqueta": "Alerta de batería externa baja (11.4 V)",
+            "posicion": [-12.0412, -77.0194]
+          },
+          {
+            "id": "EVT-104",
+            "timestamp_lima": "2026-10-31 12:12",
+            "type": "zone_out",
+            "etiqueta": "Salida de zona operativa registrada (zone_out)",
+            "posicion": [-12.0915, -77.0245]
+          }
+        ]
+      }
+    },
+    {
+      "id_contrato": "CLI10104",
+      "codigo_unidad": "DEMOAB2044",
+      "numero_cuota_proxima": 38,
+      "tramo_antiguedad": "27-52 (6-12 meses)",
+      "probabilidad_atraso": 0.91,
+      "en_top_20": true,
+      "alerta_invisible_gps": true,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "SALUD_ACTIVO",
+      "arquetipo_id": "ALERTA_EVENTO_CRITICO",
+      "arquetipo_etiqueta": "Alerta de evento crítico en unidad",
+      "prioridad": "ALTA",
+      "tono_gestion": "Acompañamiento prioritario",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 0,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 8,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 28.0,
+        "km_diarios_base_30d": 135.5,
+        "variacion_km_pct": -79.3,
+        "horas_activas_7d": 6.5,
+        "dias_trabajados_7d": 2,
+        "max_parada_horas_7d": 74.0,
+        "eventos_salud_7d": ["Crash Detection", "stop_duration (>48h)"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "11:00-14:00",
+        "canal_sugerido": "LLAMADA_PREVENTIVA",
+        "nivel_friccion_vial": "BAJA",
+        "pct_tiempo_en_movimiento_franja": 9.1,
+        "dias_con_cobertura_franja": 9,
+        "dia_habitual_pago": "Viernes",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 37,
+        "acuerdos_completados": 0,
+        "oferta_sugerida": "Validar protocolo de siniestro y congelamiento de beneficios antes de gestionar cobro"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM si ya existe reporte en Protocolo de Siniestros",
+          "Verificar elegibilidad de congelamiento de beneficios por reparación",
+          "Verificar Asistencia Médica 24h si el conductor reporta incidente personal"
+        ],
+        "palanca_anti_ghosting": "Priorizar bienestar del conductor y estado del siniestro; nunca iniciar con cobranza."
+      },
+      "motivos_negocio": [
+        "Se detectó un evento crítico de impacto (Crash Detection) en los últimos 7 días con unidad sin bloqueo.",
+        "La actividad cayó 79.3% frente a su promedio de 30 días y registra 74 horas detenida.",
+        "El cliente venía cumpliendo puntualmente (racha de 8 semanas); riesgo originado por posible incidente."
+      ],
+      "meta_rescate": {
+        "resumen": "Confirmar estado de unidad y reporte de cobertura vs. línea base de 135.5 km/día.",
+        "km_base_puntual_diario": 135.5
+      },
+      "opciones_rescate": [
+        {
+          "id": "PROTOCOLO_SINIESTRO",
+          "etiqueta": "Activar seguimiento de siniestro / taller en CRM",
+          "guion_whatsapp": "Hola, vimos una alerta de incidente en tu unidad y queremos confirmar que te encuentres bien. Responde 1: Todo bien sin daños, 2: Necesito ayuda con reporte de siniestro/taller, 3: Revisar opciones para mi cuota."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10218",
+      "codigo_unidad": "DEMOCD3089",
+      "numero_cuota_proxima": 21,
+      "tramo_antiguedad": "13-26 (3-6 meses)",
+      "probabilidad_atraso": 0.78,
+      "en_top_20": true,
+      "alerta_invisible_gps": false,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "ESTRES_FLUJO",
+      "arquetipo_id": "ESTRES_LIQUIDEZ",
+      "arquetipo_etiqueta": "Estrés de liquidez (pagos fragmentados)",
+      "prioridad": "ALTA",
+      "tono_gestion": "Acuerdo temprano",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 3,
+        "pagos_parciales_ultima_cuota": 3,
+        "cuotas_fraccionadas_30d": 1,
+        "racha_puntual_semanas": 0,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 141.0,
+        "km_diarios_base_30d": 146.2,
+        "variacion_km_pct": -3.6,
+        "horas_activas_7d": 49.5,
+        "dias_trabajados_7d": 6,
+        "max_parada_horas_7d": 11.5,
+        "eventos_salud_7d": ["idle_duration", "Frenado brusco"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "17:00-19:00",
+        "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
+        "nivel_friccion_vial": "ALTA",
+        "pct_tiempo_en_movimiento_franja": 68.5,
+        "dias_con_cobertura_franja": 12,
+        "dia_habitual_pago": "Sábado",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 20,
+        "acuerdos_completados": 1,
+        "oferta_sugerida": "Acuerdo fraccionado ordenado antes de alcanzar 7 días de atraso"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM elegibilidad a acuerdo fraccionado temprano",
+          "Verificar en CRM beneficios vigentes de flujo (financiamiento de multas, descuentos GNV, nivel Lizzo+)"
+        ],
+        "palanca_anti_ghosting": "Unidad trabajando normalmente pero en hora punta; enviar mensaje corto de 1 dígito."
+      },
+      "motivos_negocio": [
+        "La última cuota se completó en 3 pagos parciales y registra 1 acuerdo fraccionado reciente.",
+        "La unidad opera a ritmo normal (6 días trabajados, 141 km/día), lo que indica estrechez de caja y no falta de trabajo.",
+        "Su franja habitual presenta congestión vial; conviene evitar llamada y usar WhatsApp corto."
+      ],
+      "meta_rescate": {
+        "resumen": "Mantener ritmo operativo actual (141.0 km/día) ordenando pagos antes del sábado.",
+        "km_base_puntual_diario": 146.2
+      },
+      "opciones_rescate": [
+        {
+          "id": "ACUERDO_FRACCIONADO_TEMPRANO",
+          "etiqueta": "Ofrecer acuerdo fraccionado ordenado",
+          "guion_whatsapp": "Hola, vemos que vienes cumpliendo con tu unidad activa y queremos evitar que tu próxima cuota se complique. ¿Te ayudamos con un ordenamiento? Responde 1: Pago normal esta semana, 2: Revisar fraccionamiento, 3: Prefiero que me llamen."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": true,
+        "fecha_corte": "2026-11-01",
+        "dias_consultados": 7,
+        "rango_desde": "2026-10-26",
+        "rango_hasta": "2026-11-01",
+        "puntos_incluidos": 1420,
+        "max_puntos": 1500,
+        "gps_spike_excluidos": 1,
+        "nota_privacidad": "Recorrido histórico sin coordenadas exactas ni direcciones.",
+        "segmentos": [
+          {
+            "id": "SEG-21",
+            "fecha": "2026-10-30",
+            "hora_inicio": "17:10",
+            "hora_fin": "18:55",
+            "tipo": "drive",
+            "distancia_km": 19.4,
+            "duracion_min": 105,
+            "velocidad_prom_kmh": 11.1,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0920, -77.0462],
+              [-12.0885, -77.0410],
+              [-12.0842, -77.0365]
+            ]
+          },
+          {
+            "id": "SEG-22",
+            "fecha": "2026-10-31",
+            "hora_inicio": "08:00",
+            "hora_fin": "14:20",
+            "tipo": "drive",
+            "distancia_km": 118.0,
+            "duracion_min": 380,
+            "velocidad_prom_kmh": 24.5,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0842, -77.0365],
+              [-12.0710, -77.0280],
+              [-12.0550, -77.0210]
+            ]
+          }
+        ],
+        "eventos": [
+          {
+            "id": "EVT-201",
+            "timestamp_lima": "2026-10-30 17:48",
+            "type": "idle_duration",
+            "etiqueta": "Congestión / marcha lenta prolongada en franja 17:00-19:00 (11.1 km/h)",
+            "posicion": [-12.0885, -77.0410]
+          },
+          {
+            "id": "EVT-202",
+            "timestamp_lima": "2026-10-30 18:12",
+            "type": "custom",
+            "etiqueta": "Frenado brusco registrado en hora punta",
+            "posicion": [-12.0842, -77.0365]
+          }
+        ]
+      }
+    },
+    {
+      "id_contrato": "CLI10355",
+      "codigo_unidad": "DEMOEF4120",
+      "numero_cuota_proxima": 64,
+      "tramo_antiguedad": "53+ (>12 meses)",
+      "probabilidad_atraso": 0.89,
+      "en_top_20": true,
+      "alerta_invisible_gps": false,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "ESTRES_FLUJO",
+      "arquetipo_id": "RIESGO_INCUMPLIMIENTO",
+      "arquetipo_etiqueta": "Riesgo de incumplimiento sostenido",
+      "prioridad": "ALTA",
+      "tono_gestion": "Supervisión y salida ordenada",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 1,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 9,
+        "pagos_parciales_ultima_cuota": 2,
+        "cuotas_fraccionadas_30d": 2,
+        "racha_puntual_semanas": 0,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 44.5,
+        "km_diarios_base_30d": 112.0,
+        "variacion_km_pct": -60.3,
+        "horas_activas_7d": 12.8,
+        "dias_trabajados_7d": 3,
+        "max_parada_horas_7d": 42.0,
+        "eventos_salud_7d": ["stop_duration"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "08:00-11:00",
+        "canal_sugerido": "LLAMADA_PREVENTIVA",
+        "nivel_friccion_vial": "BAJA",
+        "pct_tiempo_en_movimiento_franja": 16.0,
+        "dias_con_cobertura_franja": 6,
+        "dia_habitual_pago": "Martes",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "VETERANO_53_PLUS",
+        "cuotas_pagadas": 63,
+        "acuerdos_completados": 3,
+        "oferta_sugerida": "Plan de recuperación con supervisor o evaluación de salida ordenada (Devolución Voluntaria)"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM historial de acuerdos previos y saldo en plan de recuperación",
+          "Verificar en contrato/CRM condiciones vigentes de Devolución Voluntaria sin saldo remanente"
+        ],
+        "palanca_anti_ghosting": "Ofrecer alternativa formal de recuperación o salida ordenada para evitar abandono o desconexión."
+      },
+      "motivos_negocio": [
+        "Acumula 9 días de atraso en su última cuota tras dos acuerdos fraccionados recientes.",
+        "La actividad operativa cayó 60.3% frente a su referencia de 30 días.",
+        "Requiere atención de supervisor con opciones formales de recuperación o entrega ordenada."
+      ],
+      "meta_rescate": {
+        "resumen": "Definir plan de recuperación formal o evaluar salida ordenada frente a caída de actividad.",
+        "km_base_puntual_diario": 112.0
+      },
+      "opciones_rescate": [
+        {
+          "id": "PLAN_RECUPERACION_SUPERVISOR",
+          "etiqueta": "Plan de recuperación con supervisor",
+          "guion_whatsapp": "Hola, queremos conversar contigo hoy para ordenar un plan de recuperación viable para tu contrato. Responde 1: Puedo recibir llamada hoy, 2: Prefiero revisar opciones de entrega ordenada, 3: Ya realicé un abono."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10412",
+      "codigo_unidad": "DEMOGH5011",
+      "numero_cuota_proxima": 19,
+      "tramo_antiguedad": "13-26 (3-6 meses)",
+      "probabilidad_atraso": 0.74,
+      "en_top_20": true,
+      "alerta_invisible_gps": false,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "TELEMETRIA_CONTROL",
+      "arquetipo_id": "SILENCIO_GPS_RIESGO",
+      "arquetipo_etiqueta": "Silencio GPS con señales de riesgo",
+      "prioridad": "ALTA",
+      "tono_gestion": "Verificación técnica prioritaria",
+      "estado_gps": "SIN_SENAL",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 7,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 5,
+        "pagos_parciales_ultima_cuota": 2,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 0,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": null,
+        "km_diarios_base_30d": null,
+        "variacion_km_pct": null,
+        "horas_activas_7d": null,
+        "dias_trabajados_7d": null,
+        "max_parada_horas_7d": null,
+        "eventos_salud_7d": ["offline_duration", "unplugged", "Posible Manipulacion"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "SIN_VENTANA_CONFIABLE",
+        "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
+        "nivel_friccion_vial": "DESCONOCIDA",
+        "pct_tiempo_en_movimiento_franja": null,
+        "dias_con_cobertura_franja": 0,
+        "dia_habitual_pago": "Jueves",
+        "confianza_ventana": "SIN_VENTANA_CONFIABLE"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 18,
+        "acuerdos_completados": 0,
+        "oferta_sugerida": "Coordinar revisión técnica del rastreador GPS y regularizar pago de 5 días de atraso"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM si la unidad tiene cita o ticket abierto de soporte técnico GPS",
+          "Verificar si corresponde escalamiento por posible desconexión si no responde contacto"
+        ],
+        "palanca_anti_ghosting": "No asumir que la unidad no trabaja por falta de señal; coordinar chequeo técnico primero."
+      },
+      "motivos_negocio": [
+        "La unidad lleva 7 días sin reportar señal GPS y registró alertas de desconexión de energía externa.",
+        "Registra 5 días de atraso en la última cuota con 2 abonos parciales.",
+        "Sin señal GPS no es posible estimar su kilometraje reciente ni su franja horaria."
+      ],
+      "meta_rescate": {
+        "resumen": "Restablecer transmisión GPS y confirmar fecha de pago de cuota pendiente.",
+        "km_base_puntual_diario": null
+      },
+      "opciones_rescate": [
+        {
+          "id": "REVISION_TECNICA_GPS",
+          "etiqueta": "Coordinar revisión de rastreador GPS",
+          "guion_whatsapp": "Hola, notamos una interrupción en la señal de tu equipo GPS y queremos ayudarte a revisarlo para mantener tu cobertura al día. Responde 1: Coordinar revisión técnica, 2: Ya está en taller, 3: Ver estado de mi cuota."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10489",
+      "codigo_unidad": "DEMOIJ6033",
+      "numero_cuota_proxima": 29,
+      "tramo_antiguedad": "27-52 (6-12 meses)",
+      "probabilidad_atraso": 0.82,
+      "en_top_20": true,
+      "alerta_invisible_gps": false,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "TELEMETRIA_CONTROL",
+      "arquetipo_id": "UNIDAD_BLOQUEADA",
+      "arquetipo_etiqueta": "Unidad con bloqueo activo",
+      "prioridad": "ALTA",
+      "tono_gestion": "Regularización / Desbloqueo",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": true,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 8,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 1,
+        "racha_puntual_semanas": 0,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 12.0,
+        "km_diarios_base_30d": 130.0,
+        "variacion_km_pct": -90.8,
+        "horas_activas_7d": 3.5,
+        "dias_trabajados_7d": 1,
+        "max_parada_horas_7d": 96.0,
+        "eventos_salud_7d": ["stop_duration (>48h)"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "11:00-14:00",
+        "canal_sugerido": "LLAMADA_PREVENTIVA",
+        "nivel_friccion_vial": "BAJA",
+        "pct_tiempo_en_movimiento_franja": 5.0,
+        "dias_con_cobertura_franja": 4,
+        "dia_habitual_pago": "Miércoles",
+        "confianza_ventana": "MEDIA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 28,
+        "acuerdos_completados": 1,
+        "oferta_sugerida": "Seguimiento de regularización para habilitar desbloqueo (no ofrecer taller preventivo)"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM requisitos exactos de regularización para desbloqueo de unidad",
+          "Confirmar si existe abono pendiente de conciliación en tesorería"
+        ],
+        "palanca_anti_ghosting": "Separar claramente el flujo de desbloqueo; no confundir la parada con falla mecánica."
+      },
+      "motivos_negocio": [
+        "El sensor de la unidad reporta bloqueo remoto activo al corte del 01/11/2026.",
+        "Registra 8 días de atraso en su última cuota y una detención continua de 96 horas.",
+        "La gestión debe enfocarse en regularización y pasos para desbloqueo."
+      ],
+      "meta_rescate": {
+        "resumen": "Confirmar abono mínimo de regularización para reactivar operación de la unidad.",
+        "km_base_puntual_diario": 130.0
+      },
+      "opciones_rescate": [
+        {
+          "id": "REGULARIZACION_DESBLOQUEO",
+          "etiqueta": "Ruta de regularización y desbloqueo",
+          "guion_whatsapp": "Hola, vemos que tu unidad presenta bloqueo activo y queremos ayudarte a regularizar tu cuota para reactivar tu operación cuanto antes. Responde 1: Ya realicé pago, 2: Consultar monto de regularización en CRM, 3: Solicitar llamada."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10520",
+      "codigo_unidad": "DEMOKL7088",
+      "numero_cuota_proxima": 9,
+      "tramo_antiguedad": "1-12 (0-3 meses)",
+      "probabilidad_atraso": 0.56,
+      "en_top_20": true,
+      "alerta_invisible_gps": true,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "SALUD_ACTIVO",
+      "arquetipo_id": "CAIDA_SUBITA_ACTIVIDAD",
+      "arquetipo_etiqueta": "Caída súbita de actividad operativa",
+      "prioridad": "MEDIA",
+      "tono_gestion": "Preventivo / Soporte",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 0,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 4,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 68.0,
+        "km_diarios_base_30d": 122.0,
+        "variacion_km_pct": -44.3,
+        "horas_activas_7d": 21.0,
+        "dias_trabajados_7d": 4,
+        "max_parada_horas_7d": 36.0,
+        "eventos_salud_7d": ["Bateria Baja"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "08:00-11:00",
+        "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
+        "nivel_friccion_vial": "ALTA",
+        "pct_tiempo_en_movimiento_franja": 54.0,
+        "dias_con_cobertura_franja": 7,
+        "dia_habitual_pago": "Viernes",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "NUEVO_1_12",
+        "cuotas_pagadas": 8,
+        "acuerdos_completados": 0,
+        "oferta_sugerida": "Acompañamiento preventivo inicial y revisión de batería antes de vencimiento"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM cobertura de Asistencia Vial 365 para contratos nuevos (0-3 meses)"
+        ],
+        "palanca_anti_ghosting": "Contrato reciente al día; preguntar si requiere soporte antes del viernes."
+      },
+      "motivos_negocio": [
+        "Contrato reciente (cuota 9) con disminución del 44.3% en kilómetros diarios esta semana.",
+        "Se registró alerta de batería baja sin atrasos de pago acumulados.",
+        "Franja histórica con tráfico intenso: se recomienda WhatsApp corto."
+      ],
+      "meta_rescate": {
+        "resumen": "Recuperar actividad hacia su base de 122.0 km/día tras descartar falla eléctrica.",
+        "km_base_puntual_diario": 122.0
+      },
+      "opciones_rescate": [
+        {
+          "id": "SOPORTE_INICIAL_NUEVO",
+          "etiqueta": "Chequeo preventivo por batería baja",
+          "guion_whatsapp": "Hola, notamos una alerta de batería en tu unidad esta semana. Queremos saber si todo marcha bien con el vehículo. Responde 1: Todo bien, 2: Necesito soporte técnico, 3: Dudas sobre mi cuota."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10601",
+      "codigo_unidad": "DEMOMN8102",
+      "numero_cuota_proxima": 41,
+      "tramo_antiguedad": "27-52 (6-12 meses)",
+      "probabilidad_atraso": 0.48,
+      "en_top_20": false,
+      "alerta_invisible_gps": false,
+      "protegido": false,
+      "motivo_proteccion": null,
+      "carril_triage": "ESTRES_FLUJO",
+      "arquetipo_id": "ESTRES_LIQUIDEZ",
+      "arquetipo_etiqueta": "Estrés de liquidez (pagos fragmentados)",
+      "prioridad": "MEDIA",
+      "tono_gestion": "Acuerdo temprano",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 1,
+        "pagos_parciales_ultima_cuota": 2,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 1,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 128.4,
+        "km_diarios_base_30d": 131.0,
+        "variacion_km_pct": -2.0,
+        "horas_activas_7d": 44.0,
+        "dias_trabajados_7d": 6,
+        "max_parada_horas_7d": 14.0,
+        "eventos_salud_7d": []
+      },
+      "contacto_optimo": {
+        "franja_horaria": "14:00-17:00",
+        "canal_sugerido": "LLAMADA_PREVENTIVA",
+        "nivel_friccion_vial": "BAJA",
+        "pct_tiempo_en_movimiento_franja": 17.5,
+        "dias_con_cobertura_franja": 3,
+        "dia_habitual_pago": "Martes",
+        "confianza_ventana": "MEDIA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 40,
+        "acuerdos_completados": 1,
+        "oferta_sugerida": "Recordatorio cordial 24 h antes del martes (su día habitual de pago)"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM beneficios de puntualidad o descuentos GNV disponibles"
+        ],
+        "palanca_anti_ghosting": "Riesgo moderado: acompañar antes de su día habitual de pago."
+      },
+      "motivos_negocio": [
+        "Completó su cuota anterior en 2 pagos parciales con 1 día de desfase.",
+        "Mantiene operación estable de 6 días trabajados esta semana.",
+        "Cobertura histórica media en la tarde (3 días válidos observados)."
+      ],
+      "meta_rescate": {
+        "resumen": "Mantener operación estable y evitar fragmentación en la cuota siguiente.",
+        "km_base_puntual_diario": 131.0
+      },
+      "opciones_rescate": [
+        {
+          "id": "RECORDATORIO_PREVENTIVO",
+          "etiqueta": "Recordatorio cordial antes del día habitual",
+          "guion_whatsapp": "Hola, te recordamos amablemente tu próxima cuota programada. Si necesitas revisar opciones para organizarla mejor, responde 1: Todo en orden, 2: Ver opciones de pago, 3: Prefiero llamada."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10777",
+      "codigo_unidad": "DEMOPQ9200",
+      "numero_cuota_proxima": 34,
+      "tramo_antiguedad": "27-52 (6-12 meses)",
+      "probabilidad_atraso": 0.0,
+      "en_top_20": false,
+      "alerta_invisible_gps": false,
+      "protegido": true,
+      "motivo_proteccion": "PREPAGADO_TOTAL",
+      "carril_triage": "ESTRES_FLUJO",
+      "arquetipo_id": "ESTRES_LIQUIDEZ",
+      "arquetipo_etiqueta": "Contrato protegido (2/2 cuotas prepagadas)",
+      "prioridad": "BAJA",
+      "tono_gestion": "No contactar por cobranza",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": -14,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 12,
+        "cuotas_prepagadas_nov": 2
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 152.0,
+        "km_diarios_base_30d": 149.0,
+        "variacion_km_pct": 2.0,
+        "horas_activas_7d": 51.0,
+        "dias_trabajados_7d": 6,
+        "max_parada_horas_7d": 10.0,
+        "eventos_salud_7d": []
+      },
+      "contacto_optimo": {
+        "franja_horaria": "14:00-17:00",
+        "canal_sugerido": "NO_CONTACTAR_COBRANZA",
+        "nivel_friccion_vial": "BAJA",
+        "pct_tiempo_en_movimiento_franja": 15.0,
+        "dias_con_cobertura_franja": 8,
+        "dia_habitual_pago": "Lunes",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 35,
+        "acuerdos_completados": 0,
+        "oferta_sugerida": "Protegido por Escudo Anti-Fricción: ambas cuotas (sem. 45 y 46) ya están pagadas por adelantado"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Confirmar en CRM que las 2 cuotas de noviembre ya figuran conciliadas (no gestionar cobro)"
+        ],
+        "palanca_anti_ghosting": "Evitar llamadas innecesarias a clientes que ya adelantaron toda la quincena."
+      },
+      "motivos_negocio": [
+        "Registra 2 de 2 cuotas de la quincena 2-15 nov pagadas por adelantado.",
+        "Su probabilidad en ambas filas de evaluación se fija en 0.0% por regla estricta.",
+        "Bloqueado en el Escudo Anti-Fricción para evitar molestias de cobranza."
+      ],
+      "meta_rescate": {
+        "resumen": "Sin acción de cobranza requerida para la quincena 2-15 de noviembre.",
+        "km_base_puntual_diario": 149.0
+      },
+      "opciones_rescate": [],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10815",
+      "codigo_unidad": "DEMORS9311",
+      "numero_cuota_proxima": 45,
+      "tramo_antiguedad": "27-52 (6-12 meses)",
+      "probabilidad_atraso": 0.42,
+      "en_top_20": false,
+      "alerta_invisible_gps": false,
+      "protegido": true,
+      "motivo_proteccion": "PREPAGADO_PARCIAL_SEM45",
+      "carril_triage": "ESTRES_FLUJO",
+      "arquetipo_id": "ESTRES_LIQUIDEZ",
+      "arquetipo_etiqueta": "Prepagado parcial (solo semana 45 cubierta)",
+      "prioridad": "MEDIA",
+      "tono_gestion": "Protegido sem. 45 · Activo sem. 46",
+      "estado_gps": "ACTIVO",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 0,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": -4,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 6,
+        "cuotas_prepagadas_nov": 1
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": 110.2,
+        "km_diarios_base_30d": 134.0,
+        "variacion_km_pct": -17.8,
+        "horas_activas_7d": 38.0,
+        "dias_trabajados_7d": 5,
+        "max_parada_horas_7d": 18.0,
+        "eventos_salud_7d": []
+      },
+      "contacto_optimo": {
+        "franja_horaria": "11:00-14:00",
+        "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
+        "nivel_friccion_vial": "MEDIA",
+        "pct_tiempo_en_movimiento_franja": 31.2,
+        "dias_con_cobertura_franja": 6,
+        "dia_habitual_pago": "Viernes",
+        "confianza_ventana": "ALTA"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 44,
+        "acuerdos_completados": 0,
+        "oferta_sugerida": "No cobrar semana 45 (prepagada); mantener seguimiento suave solo para semana 46"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM que el pago adelantado corresponde únicamente a la cuota de semana 45",
+          "Programar recordatorio recién para semana 46"
+        ],
+        "palanca_anti_ghosting": "Proteger la semana ya pagada sin perder visibilidad de la segunda cuota."
+      },
+      "motivos_negocio": [
+        "Tiene 1 de 2 cuotas de noviembre pagada por adelantado (semana 45 cubierta con 0.0%).",
+        "La segunda cuota (semana 46) permanece activa en evaluación y no debe asumirse como pagada.",
+        "Evitar contacto durante la primera semana para no generar fricción."
+      ],
+      "meta_rescate": {
+        "resumen": "Proteger semana 45 y monitorear vencimiento de semana 46.",
+        "km_base_puntual_diario": 134.0
+      },
+      "opciones_rescate": [
+        {
+          "id": "RECORDATORIO_SEM46",
+          "etiqueta": "Recordatorio exclusivo para semana 46",
+          "guion_whatsapp": "Hola, confirmamos tu cuota de esta semana al día. Te compartimos este recordatorio preventivo únicamente para tu cuota de la próxima semana. Responde 1: Todo claro, 2: Revisar opciones."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    },
+    {
+      "id_contrato": "CLI10902",
+      "codigo_unidad": "DEMOTU9450",
+      "numero_cuota_proxima": 16,
+      "tramo_antiguedad": "13-26 (3-6 meses)",
+      "probabilidad_atraso": 0.14,
+      "en_top_20": false,
+      "alerta_invisible_gps": false,
+      "protegido": true,
+      "motivo_proteccion": "SILENCIO_GPS_TECNICO",
+      "carril_triage": "TELEMETRIA_CONTROL",
+      "arquetipo_id": "SILENCIO_GPS_RIESGO",
+      "arquetipo_etiqueta": "Silencio GPS técnico (cliente al día)",
+      "prioridad": "BAJA",
+      "tono_gestion": "Solo soporte técnico",
+      "estado_gps": "SIN_SENAL",
+      "bloqueo_activo": false,
+      "dias_sin_senal_7d": 5,
+      "resumen_pagos": {
+        "atraso_ultima_cuota_dias": 0,
+        "pagos_parciales_ultima_cuota": 1,
+        "cuotas_fraccionadas_30d": 0,
+        "racha_puntual_semanas": 10,
+        "cuotas_prepagadas_nov": 0
+      },
+      "pulso_operativo": {
+        "km_diarios_7d": null,
+        "km_diarios_base_30d": 118.5,
+        "variacion_km_pct": null,
+        "horas_activas_7d": null,
+        "dias_trabajados_7d": null,
+        "max_parada_horas_7d": null,
+        "eventos_salud_7d": ["Error de Satelite", "offline_duration"]
+      },
+      "contacto_optimo": {
+        "franja_horaria": "SIN_VENTANA_CONFIABLE",
+        "canal_sugerido": "WHATSAPP_CORTO_1_DIGITO",
+        "nivel_friccion_vial": "DESCONOCIDA",
+        "pct_tiempo_en_movimiento_franja": null,
+        "dias_con_cobertura_franja": 1,
+        "dia_habitual_pago": "Viernes",
+        "confianza_ventana": "SIN_VENTANA_CONFIABLE"
+      },
+      "resiliencia": {
+        "segmento_antiguedad": "CONSOLIDADO_13_52",
+        "cuotas_pagadas": 15,
+        "acuerdos_completados": 0,
+        "oferta_sugerida": "Derivar únicamente a soporte técnico de antena/GPS; no realizar gestión de cobranza"
+      },
+      "guia_servicios_millennium": {
+        "requiere_verificacion_crm": true,
+        "servicios_a_verificar_en_crm": [
+          "Verificar en CRM ticket de garantía o revisión técnica por Error de Satélite",
+          "Confirmar que el historial de pagos sigue al día antes de contactar"
+        ],
+        "palanca_anti_ghosting": "Protegido contra cobranza: una falla satelital con pagos puntuales es un caso técnico."
+      },
+      "motivos_negocio": [
+        "Presenta Error de Satélite y pérdida de señal de 5 días sin alertas de manipulación.",
+        "El contrato está al día con racha de 10 semanas puntuales.",
+        "Derivado al Escudo Anti-Fricción para atención técnica pura sin cobranza."
+      ],
+      "meta_rescate": {
+        "resumen": "Restablecer señal satelital con soporte técnico.",
+        "km_base_puntual_diario": 118.5
+      },
+      "opciones_rescate": [
+        {
+          "id": "SOPORTE_SATELITAL",
+          "etiqueta": "Derivar a revisión técnica de antena GPS",
+          "guion_whatsapp": "Hola, detectamos una falla técnica en la señal satelital de tu equipo GPS (tus pagos están al día). ¿Podemos agendar una revisión rápida de garantía? Responde 1: Coordinar revisión, 2: Ya fue revisado."
+        }
+      ],
+      "trayecto_historico": {
+        "disponible": false
+      }
+    }
+  ]
+}
