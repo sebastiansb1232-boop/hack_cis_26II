@@ -8,6 +8,7 @@ import {
   Sparkles,
   Wifi,
 } from "lucide-react";
+import { FlickerGrid } from "./FlickerGrid";
 import { GostiLogo } from "./GostiLogo";
 
 interface LandingViewProps {
@@ -58,7 +59,10 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
   return (
     <div className="landing-page">
-      <div className="landing-glow" aria-hidden="true" />
+      <div className="landing-hero-backdrop" aria-hidden="true">
+        <FlickerGrid />
+        <div className="landing-glow" />
+      </div>
 
       <header className="landing-nav">
         <a
