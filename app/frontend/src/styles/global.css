@@ -768,11 +768,10 @@ button {
 }
 
 .landing-hero-backdrop {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: fixed;
+  inset: 0;
   height: 100vh;
+  z-index: 0;
   pointer-events: none;
   overflow: hidden;
 }
@@ -976,10 +975,10 @@ button {
 .landing-section {
   position: relative;
   z-index: 2;
-  max-width: 960px;
+  max-width: 1120px;
   width: 100%;
   margin: 0 auto;
-  padding: 56px 24px 64px;
+  padding: 56px 144px 64px;
 }
 
 .landing-section-full {
@@ -1333,6 +1332,10 @@ button {
 @media (max-width: 960px) {
   .landing-scrollspy {
     display: none;
+  }
+
+  .landing-section {
+    padding: 40px 20px 48px;
   }
 }
 
