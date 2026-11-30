@@ -781,41 +781,20 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
-  -webkit-mask-image: radial-gradient(circle at 50% 52%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.5) 34%, rgba(0, 0, 0, 0) 68%);
-  mask-image: radial-gradient(circle at 50% 52%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.5) 34%, rgba(0, 0, 0, 0) 68%);
-}
-
-.landing-focus-como-funciona .landing-flicker-grid {
-  -webkit-mask-image: radial-gradient(circle at 10% 46%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0) 65%);
-  mask-image: radial-gradient(circle at 10% 46%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0) 65%);
-}
-
-.landing-focus-privacidad .landing-flicker-grid {
-  -webkit-mask-image: radial-gradient(circle at 50% 85%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.55) 32%, rgba(0, 0, 0, 0) 68%);
-  mask-image: radial-gradient(circle at 50% 85%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.55) 32%, rgba(0, 0, 0, 0) 68%);
+  -webkit-mask-image: radial-gradient(circle var(--gosti-r, 280px) at var(--gosti-x, 50%) var(--gosti-y, 50%), rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(circle var(--gosti-r, 280px) at var(--gosti-x, 50%) var(--gosti-y, 50%), rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 100%);
 }
 
 .landing-glow {
   position: absolute;
-  top: 52%;
-  left: 50%;
+  top: var(--gosti-y, 50%);
+  left: var(--gosti-x, 50%);
   transform: translate(-50%, -50%);
-  width: 560px;
-  height: 560px;
+  width: calc(var(--gosti-r, 280px) * 1.45);
+  height: calc(var(--gosti-r, 280px) * 1.45);
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(37, 99, 235, 0.1) 42%, transparent 70%);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.1) 42%, transparent 72%);
   pointer-events: none;
-  transition: top 0.7s cubic-bezier(0.22, 1, 0.36, 1), left 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.landing-focus-como-funciona .landing-glow {
-  top: 46%;
-  left: 8%;
-}
-
-.landing-focus-privacidad .landing-glow {
-  top: 86%;
-  left: 50%;
 }
 
 .landing-focus-block {
@@ -1355,19 +1334,23 @@ button {
 
 .landing-footer {
   position: relative;
-  z-index: 2;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-  padding: 16px 24px;
+  z-index: 3;
+  width: 100%;
+  background-color: #060B14;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 18px 24px;
+}
+
+.landing-footer-inner {
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
   display: flex;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: #64748B;
-  max-width: 1200px;
-  width: 100%;
-  margin-left: auto;
-  margin-right: auto;
+  color: #94A3B8;
 }
 
 @media (max-width: 960px) {

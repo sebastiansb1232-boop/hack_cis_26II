@@ -7,6 +7,7 @@ Este documento orienta a cualquier agente o integrante del equipo (**El Dorado y
 Lee siempre antes de editar:
 - `docs/documento_t_cnico_y_operativo_v1_7_millennium.md` (reglas de negocio, hallazgos, privacidad, 3 carriles, Semáforo Anti-Ghosting).
 - `docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md` (contratos JSON `schema_version: "1.5"`, endpoints `/api/v1/*`, esquemas Parquet de ingesta).
+- `app/frontend/DESIGN.md` (decisiones de diseño UX/UI del frontend Gosti).
 
 ## 2. Mapa de carpetas
 

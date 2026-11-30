@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -27,6 +27,38 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
   const [activeSection, setActiveSection] =
     useState<LandingSectionId>("inicio");
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const heroImgRef = useRef<HTMLImageElement | null>(null);
+  const companionImgRef = useRef<HTMLImageElement | null>(null);
+  const footerImgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    const syncTrailToActiveGosti = () => {
+      const backdrop = backdropRef.current;
+      const target =
+        activeSection === "inicio"
+          ? heroImgRef.current
+          : activeSection === "como-funciona"
+          ? companionImgRef.current
+          : footerImgRef.current;
+
+      if (backdrop && target) {
+        const rect = target.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const radius = Math.max(85, Math.round(rect.width * 2.4));
+          backdrop.style.setProperty("--gosti-x", `${cx.toFixed(1)}px`);
+          backdrop.style.setProperty("--gosti-y", `${cy.toFixed(1)}px`);
+          backdrop.style.setProperty("--gosti-r", `${radius}px`);
+        }
+      }
+      rafId = window.requestAnimationFrame(syncTrailToActiveGosti);
+    };
+    rafId = window.requestAnimationFrame(syncTrailToActiveGosti);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeSection]);
 
   useEffect(() => {
     const updateActiveFromScroll = () => {
@@ -87,7 +119,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
   return (
     <div className={`landing-page landing-focus-${activeSection}`}>
-      <div className="landing-hero-backdrop" aria-hidden="true">
+      <div ref={backdropRef} className="landing-hero-backdrop" aria-hidden="true">
         <FlickerGrid />
         <div className="landing-glow" />
       </div>
@@ -183,6 +215,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           }`}
         >
           <img
+            ref={heroImgRef}
             src="/gosti-hero.png"
             alt="Mascota oficial de Gosti saludando"
             className="landing-hero-img"
@@ -216,7 +249,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         }`}
         aria-hidden="true"
       >
-        <img src="/gosti-hero.png" alt="" className="gosti-companion-img" />
+        <img
+          ref={companionImgRef}
+          src="/gosti-hero.png"
+          alt=""
+          className="gosti-companion-img"
+        />
       </div>
 
       <section
@@ -315,6 +353,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         <div className="landing-footer-walker-wrap">
           <span className="gosti-thought-bubble">...</span>
           <img
+            ref={footerImgRef}
             src="/gosti-mascot.svg"
             alt=""
             className="landing-footer-walker"
@@ -323,12 +362,14 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       </div>
 
       <footer className="landing-footer">
-        <span>
-          <strong>Gosti</strong> · Anticipa el riesgo. Acompaña a tiempo.
-        </span>
-        <span>
-          Desarrollado por <strong>El Dorado y Asociados</strong> · HACK[CIS] UNI 2026 · Reto Millennium
-        </span>
+        <div className="landing-footer-inner">
+          <span>
+            <strong>Gosti</strong> · Anticipa el riesgo. Acompaña a tiempo.
+          </span>
+          <span>
+            Desarrollado por <strong>El Dorado y Asociados</strong> · HACK[CIS] UNI 2026 · Reto Millennium
+          </span>
+        </div>
       </footer>
     </div>
   );
