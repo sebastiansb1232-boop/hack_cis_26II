@@ -35,6 +35,18 @@ export function FlickerGrid({
 
     const step = squareSize + gridGap;
 
+    const paint = (w: number, h: number) => {
+      ctx.clearRect(0, 0, w, h);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const alpha = squares[r * cols + c];
+          if (alpha <= 0.01) continue;
+          ctx.fillStyle = `rgba(${color}, ${alpha.toFixed(3)})`;
+          ctx.fillRect(c * step, r * step, squareSize, squareSize);
+        }
+      }
+    };
+
     const resize = () => {
       const parent = canvas.parentElement;
       if (!parent) return;
@@ -53,40 +65,30 @@ export function FlickerGrid({
       for (let i = 0; i < squares.length; i++) {
         squares[i] = Math.random() * maxOpacity;
       }
+      paint(w, h);
     };
 
     const draw = (time: number) => {
       const parent = canvas.parentElement;
       if (!parent) return;
-      const w = parent.clientWidth;
-      const h = parent.clientHeight;
 
-      if (!reducedMotion && time - lastTime > 90) {
+      if (time - lastTime > 90) {
         lastTime = time;
         for (let i = 0; i < squares.length; i++) {
           if (Math.random() < flickerChance) {
             squares[i] = Math.random() * maxOpacity;
           }
         }
+        paint(parent.clientWidth, parent.clientHeight);
       }
 
-      ctx.clearRect(0, 0, w, h);
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const alpha = squares[r * cols + c];
-          if (alpha <= 0.01) continue;
-          ctx.fillStyle = `rgba(${color}, ${alpha.toFixed(3)})`;
-          ctx.fillRect(c * step, r * step, squareSize, squareSize);
-        }
-      }
-
-      if (!reducedMotion) {
-        rafId = window.requestAnimationFrame(draw);
-      }
+      rafId = window.requestAnimationFrame(draw);
     };
 
     resize();
-    rafId = window.requestAnimationFrame(draw);
+    if (!reducedMotion) {
+      rafId = window.requestAnimationFrame(draw);
+    }
 
     const observer = new ResizeObserver(resize);
     if (canvas.parentElement) observer.observe(canvas.parentElement);

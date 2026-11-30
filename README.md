@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/frontend/public/gosti-mascot.svg" alt="Gosti" width="84" />
+</p>
+
 # Gosti — Inteligencia preventiva para cobranzas (Reto "Del volante a la cuota")
 
 Solución de **El Dorado y Asociados** para **Millennium** (**HACK[CIS] UNI 2026**).

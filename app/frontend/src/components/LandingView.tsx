@@ -34,6 +34,15 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
   useEffect(() => {
     let rafId = 0;
+    let lastX = "";
+    let lastY = "";
+    let lastR = "";
+
+    const setVar = (el: HTMLDivElement, name: string, val: string, prev: string) => {
+      if (val !== prev) el.style.setProperty(name, val);
+      return val;
+    };
+
     const syncTrailToActiveGosti = () => {
       const backdrop = backdropRef.current;
       const target =
@@ -43,15 +52,14 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           ? companionImgRef.current
           : footerImgRef.current;
 
-      if (backdrop && target) {
-        const rect = target.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          const radius = Math.max(85, Math.round(rect.width * 2.4));
-          backdrop.style.setProperty("--gosti-x", `${cx.toFixed(1)}px`);
-          backdrop.style.setProperty("--gosti-y", `${cy.toFixed(1)}px`);
-          backdrop.style.setProperty("--gosti-r", `${radius}px`);
+      if (backdrop) {
+        const rect = target?.getBoundingClientRect();
+        if (rect && rect.width > 0 && rect.height > 0) {
+          lastX = setVar(backdrop, "--gosti-x", `${(rect.left + rect.width / 2).toFixed(1)}px`, lastX);
+          lastY = setVar(backdrop, "--gosti-y", `${(rect.top + rect.height / 2).toFixed(1)}px`, lastY);
+          lastR = setVar(backdrop, "--gosti-r", `${Math.max(85, Math.round(rect.width * 2.4))}px`, lastR);
+        } else {
+          lastR = setVar(backdrop, "--gosti-r", "0px", lastR);
         }
       }
       rafId = window.requestAnimationFrame(syncTrailToActiveGosti);
@@ -314,7 +322,6 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         className={`landing-section landing-section-full landing-focus-block ${
           activeSection === "privacidad" ? "is-focused" : "is-dimmed"
         }`}
-        style={{ paddingBottom: 40 }}
       >
         <div
           data-reveal-id="privacy"
@@ -356,12 +363,18 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       <footer className="landing-footer">
         <div className="landing-footer-inner">
-          <span>
+          <div className="landing-footer-brand">
             <strong>Gosti</strong> · Anticipa el riesgo. Acompaña a tiempo.
-          </span>
-          <span>
-            Desarrollado por <strong>El Dorado y Asociados</strong> · HACK[CIS] UNI 2026 · Reto Millennium
-          </span>
+          </div>
+          <div className="landing-footer-meta">
+            <span>
+              Desarrollado por <strong>El Dorado y Asociados</strong>
+            </span>
+            <span className="landing-footer-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>HACK[CIS] UNI 2026 · Reto Millennium</span>
+          </div>
         </div>
       </footer>
     </div>
