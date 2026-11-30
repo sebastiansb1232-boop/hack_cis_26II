@@ -36,6 +36,8 @@ class Settings:
     cors_origins: list[str]
     azure_connection_string: str
     azure_blob_container: str
+    azure_raw_container: str
+    cache_dir: Path
     gestiones_db_path: Path | None
 
 
@@ -43,6 +45,7 @@ def load_settings() -> Settings:
     raw_data_dir = os.getenv("MILLENNIUM_DATA_DIR", "").strip()
     azure_conn = os.getenv("AZURE_STORAGE_CONNECTION_STRING", "").strip()
     azure_container = os.getenv("AZURE_BLOB_CONTAINER", "serving").strip() or "serving"
+    azure_raw_container = os.getenv("AZURE_RAW_CONTAINER", "raw").strip() or "raw"
     explicit_source = os.getenv("MILLENNIUM_DATA_SOURCE", "").strip().lower()
 
     if explicit_source == "azure_blob" or raw_data_dir.lower() in {"azure", "azure_blob"}:
@@ -60,6 +63,15 @@ def load_settings() -> Settings:
 
     cors_raw = os.getenv("CORS_ORIGINS") or os.getenv("ALLOWED_ORIGINS")
 
+    raw_cache = os.getenv("SERVING_CACHE_DIR", "").strip()
+    if raw_cache:
+        cp = Path(raw_cache)
+        cache_dir = cp if cp.is_absolute() else (ROOT_DIR / cp)
+    elif Path("/home/data").exists():
+        cache_dir = Path("/home/data/cache_serving")
+    else:
+        cache_dir = ROOT_DIR / "data" / "cache_serving"
+
     raw_db = os.getenv("GESTIONES_DB_PATH", "").strip()
     gestiones_db_path: Path | None = None
     if raw_db:
@@ -76,5 +88,7 @@ def load_settings() -> Settings:
         cors_origins=_parse_origins(cors_raw),
         azure_connection_string=azure_conn,
         azure_blob_container=azure_container,
+        azure_raw_container=azure_raw_container,
+        cache_dir=cache_dir,
         gestiones_db_path=gestiones_db_path,
     )

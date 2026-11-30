@@ -22,6 +22,8 @@ def client(tmp_path: Path) -> TestClient:
         cors_origins=["https://hack-cis-26ii-1.onrender.com", "http://localhost:5173"],
         azure_connection_string="",
         azure_blob_container="serving",
+        azure_raw_container="raw",
+        cache_dir=tmp_path / "cache_serving",
         gestiones_db_path=tmp_path / "gestiones.db",
     )
     return TestClient(create_app(settings))
@@ -142,7 +144,12 @@ def test_detalle_contrato_and_gestion_persistence(client: TestClient):
     assert d3.json()["gestion_humana"]["estado"] == "contactado"
     assert d3.json()["gestion_humana"]["agente"] == "Ana"
 
-    # Reload autenticado
+    # Reload y status autenticados
+    s200 = client.get("/api/v1/admin/status", headers=headers)
+    assert s200.status_code == 200
+    assert s200.json()["gestiones_backend"] == "sqlite"
+    assert s200.json()["total_contratos"] > 0
+
     r200 = client.post("/api/v1/admin/reload", headers=headers)
     assert r200.status_code == 200
     assert r200.json()["status"] == "reloaded"

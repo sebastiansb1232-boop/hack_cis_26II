@@ -1,7 +1,9 @@
-"""Capa de almacenamiento desacoplada para Gosti (Local + Azure Blob Privado + SQLite/RAM).
+"""Capa de almacenamiento desacoplada para Gosti (Local + Azure Blob Privado + Caché en disco + SQLite/RAM).
 
 - Carga los artefactos precomputados (`alertas_cobranza.json`, `resumen_modelo.json`)
   en memoria una sola vez al arrancar (o bajo recarga autenticada).
+- En modo `azure_blob`, descarga desde el contenedor privado `serving` y guarda un espejo
+  en caché local persistente del servidor cloud (fallback automático si Blob no responde).
 - Construye un índice O(1) por `id_contrato` y mantiene la lista ordenada por riesgo.
 - Nunca consulta `millenniumtracker.com` en tiempo de petición.
 """
@@ -39,6 +41,19 @@ def _read_local_json(directory: Path, filename: str) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _write_cache_json(directory: Path, filename: str, data: dict[str, Any]) -> None:
+    if not data:
+        return
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / filename).write_text(
+            json.dumps(data, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception as exc:  # pragma: no cover - defensivo ante FS de solo lectura
+        logger.warning("No se pudo actualizar caché en disco (%s): %s", filename, exc)
+
+
 def _read_azure_blob_json(
     connection_string: str,
     container_name: str,
@@ -64,6 +79,27 @@ def _read_azure_blob_json(
         logger.warning("Blob '%s/%s' no encontrado en Azure Storage", container_name, blob_name)
         return {}
     return json.loads(raw.decode("utf-8"))
+
+
+def _check_azure_raw_inventory(connection_string: str, container_name: str) -> dict[str, bool]:
+    """Verifica presencia de artefactos en el contenedor privado `raw` (solo booleanos, sin datos)."""
+    expected = {
+        "excel_cuotas": "millennium-cuotas-y-pagos-1nov.xlsx",
+        "gps_tramos": "gps_tramos.parquet",
+        "gps_eventos": "gps_eventos.parquet",
+        "ingesta_log": "ingesta_log.json",
+    }
+    if not connection_string:
+        return {k: False for k in expected}
+    try:
+        from azure.storage.blob import BlobServiceClient
+
+        service = BlobServiceClient.from_connection_string(connection_string)
+        container = service.get_container_client(container_name)
+        names = {b.name for b in container.list_blobs()}
+        return {k: (fname in names) for k, fname in expected.items()}
+    except Exception:  # pragma: no cover
+        return {k: False for k in expected}
 
 
 class GestionRepository:
@@ -92,6 +128,10 @@ class GestionRepository:
                 logger.info("Persistencia de gestiones habilitada en SQLite: %s", db_path)
             except Exception as exc:  # pragma: no cover - fallback defensivo
                 logger.warning("No se pudo inicializar SQLite (%s); usando memoria RAM", exc)
+
+    @property
+    def backend_type(self) -> str:
+        return "sqlite" if self._db_path is not None else "memory"
 
     def get_all(self) -> dict[str, dict[str, Any]]:
         if self._db_path is None:
@@ -163,7 +203,7 @@ class GestionRepository:
 
 
 class DataStore:
-    """Almacén en memoria con índice O(1) y recarga thread-safe."""
+    """Almacén en memoria con índice O(1), caché en disco y recarga thread-safe."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -173,21 +213,36 @@ class DataStore:
         self.alertas: list[dict[str, Any]] = []
         self.alertas_by_id: dict[str, dict[str, Any]] = {}
         self.loaded_at: str | None = None
+        self.loaded_from: str = settings.data_source
         self.gestiones = GestionRepository(settings.gestiones_db_path)
         self.reload()
 
     def reload(self) -> dict[str, Any]:
+        loaded_from = self.settings.data_source
         if self.settings.data_source == "azure_blob":
-            resumen = _read_azure_blob_json(
-                self.settings.azure_connection_string,
-                self.settings.azure_blob_container,
-                "resumen_modelo.json",
-            )
-            alertas_raw = _read_azure_blob_json(
-                self.settings.azure_connection_string,
-                self.settings.azure_blob_container,
-                "alertas_cobranza.json",
-            )
+            try:
+                resumen = _read_azure_blob_json(
+                    self.settings.azure_connection_string,
+                    self.settings.azure_blob_container,
+                    "resumen_modelo.json",
+                )
+                alertas_raw = _read_azure_blob_json(
+                    self.settings.azure_connection_string,
+                    self.settings.azure_blob_container,
+                    "alertas_cobranza.json",
+                )
+                if resumen:
+                    _write_cache_json(self.settings.cache_dir, "resumen_modelo.json", resumen)
+                if alertas_raw:
+                    _write_cache_json(self.settings.cache_dir, "alertas_cobranza.json", alertas_raw)
+            except Exception as exc:
+                logger.warning(
+                    "Fallo temporal leyendo Azure Blob (%s); usando caché persistente en disco",
+                    exc,
+                )
+                resumen = _read_local_json(self.settings.cache_dir, "resumen_modelo.json")
+                alertas_raw = _read_local_json(self.settings.cache_dir, "alertas_cobranza.json")
+                loaded_from = "disk_cache_fallback"
         else:
             resumen = _read_local_json(self.settings.data_dir, "resumen_modelo.json")
             alertas_raw = _read_local_json(self.settings.data_dir, "alertas_cobranza.json")
@@ -218,17 +273,35 @@ class DataStore:
             self.alertas_by_id = index
             self.schema_version = schema_version
             self.loaded_at = datetime.now(timezone.utc).isoformat()
+            self.loaded_from = loaded_from
 
         logger.info(
             "DataStore cargado: source=%s mode=%s contratos=%d schema=%s",
-            self.settings.data_source,
+            loaded_from,
             self.settings.data_mode,
             len(sorted_items),
             schema_version,
         )
         return {
-            "source": self.settings.data_source,
+            "source": loaded_from,
             "data_mode": self.settings.data_mode,
             "total_contratos": len(sorted_items),
             "loaded_at": self.loaded_at,
         }
+
+    def status_snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "schema_version": self.schema_version,
+                "data_mode": self.settings.data_mode,
+                "loaded_from": self.loaded_from,
+                "total_contratos": len(self.alertas),
+                "loaded_at": self.loaded_at,
+                "gestiones_backend": self.gestiones.backend_type,
+                "azure_raw_inventory": _check_azure_raw_inventory(
+                    self.settings.azure_connection_string,
+                    self.settings.azure_raw_container,
+                )
+                if self.settings.azure_connection_string
+                else None,
+            }

@@ -2,9 +2,10 @@
 
 Características:
 - Autenticación Bearer obligatoria en todos los endpoints de datos (Ley N.° 29733).
-- 3 endpoints core + login + health + PATCH gestión + recarga autenticada.
-- Lectura ultra rápida desde RAM con índice O(1) (Local `mocks/`|`data/serving/` o Azure Blob privado).
-- Compresión GZip y cabeceras de seguridad (no-store en respuestas autenticadas).
+- 3 endpoints core + login + health + PATCH gestión + estado/recarga autenticada.
+- Lectura ultra rápida desde RAM con índice O(1) (Local `mocks/`|`data/serving/` o Azure Blob privado con caché en disco).
+- Sanitización defensiva de privacidad: nunca expone `lat`, `lng` ni `address` en listados.
+- Compresión GZip y cabeceras de seguridad (`Cache-Control: no-store`, `X-Frame-Options: DENY`).
 """
 from __future__ import annotations
 
@@ -20,6 +21,10 @@ from pydantic import BaseModel, Field
 
 from app.backend.config import Settings, load_settings
 from app.backend.storage import ESTADOS_VALIDOS, DataStore
+
+FORBIDDEN_LIST_KEYS = frozenset(
+    {"trayecto_historico", "lat", "lng", "latitude", "longitude", "address", "direccion", "coordenadas"}
+)
 
 
 class ApiError(Exception):
@@ -49,8 +54,8 @@ def _format_contract(
     include_trayecto: bool = False,
     dias: int = 7,
 ) -> dict[str, Any]:
-    """Devuelve copia segura del contrato: omite trayecto en listados y acota días en detalle."""
-    result = {k: v for k, v in item.items() if k != "trayecto_historico"}
+    """Devuelve copia segura del contrato: bloquea coordenadas/direcciones en listados."""
+    result = {k: v for k, v in item.items() if k not in FORBIDDEN_LIST_KEYS}
     result["gestion_humana"] = gestion
 
     if include_trayecto:
@@ -94,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
         if request.url.path.startswith("/api/v1/") and request.url.path != "/api/v1/health":
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -263,6 +269,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "id_contrato": id_contrato,
             **record,
         }
+
+    @app.get("/api/v1/admin/status", dependencies=[Depends(require_auth)])
+    def admin_status():
+        """Estado operativo de la caché y artefactos privados (sin exponer secretos ni PII)."""
+        return store.status_snapshot()
 
     @app.post("/api/v1/admin/reload", dependencies=[Depends(require_auth)])
     def recargar_datos():
