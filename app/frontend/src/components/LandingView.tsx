@@ -55,7 +55,6 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </p>
 
         <div className="landing-orb-wrap">
-          <div className="landing-orb-ring" aria-hidden="true" />
           <img
             src="/gosti-hero.png"
             alt="Mascota oficial de Gosti saludando"
@@ -112,6 +111,14 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           </article>
         </div>
       </section>
+
+      <div className="landing-footer-track" aria-hidden="true">
+        <img
+          src="/gosti-mascot.png"
+          alt=""
+          className="landing-footer-walker"
+        />
+      </div>
 
       <footer className="landing-footer">
         <span>Gosti · Anticipa el riesgo. Acompaña a tiempo.</span>

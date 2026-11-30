@@ -908,29 +908,29 @@ button {
 
 .landing-orb-wrap {
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: 210px;
+  height: 210px;
   display: grid;
   place-items: center;
-  margin-bottom: 28px;
-}
-
-.landing-orb-ring {
-  position: absolute;
-  inset: 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(37, 99, 235, 0.08) 65%, transparent 100%);
-  box-shadow: 0 0 42px rgba(56, 189, 248, 0.22);
+  margin-bottom: 24px;
 }
 
 .landing-hero-img {
-  position: relative;
-  z-index: 1;
-  width: 175px;
-  height: 175px;
+  width: 185px;
+  height: 185px;
   object-fit: contain;
-  filter: drop-shadow(0 12px 24px rgba(15, 23, 42, 0.6));
+  animation: gostiFloat 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 14px 26px rgba(15, 23, 42, 0.55));
+}
+
+@keyframes gostiFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(3deg);
+  }
 }
 
 .landing-cta-row {
@@ -987,8 +987,64 @@ button {
   line-height: 1.5;
 }
 
+.landing-footer-track {
+  position: relative;
+  z-index: 2;
+  max-width: 1200px;
+  width: 100%;
+  height: 36px;
+  margin: auto auto 0;
+  overflow: hidden;
+  padding: 0 24px;
+}
+
+.landing-footer-walker {
+  position: absolute;
+  bottom: 4px;
+  left: 24px;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  animation: gostiPatrol 14s ease-in-out infinite;
+}
+
+@keyframes gostiPatrol {
+  0% {
+    left: 24px;
+    transform: translateY(0px) scaleX(1);
+  }
+  25% {
+    transform: translateY(-4px) scaleX(1);
+  }
+  48% {
+    left: calc(100% - 52px);
+    transform: translateY(0px) scaleX(1);
+  }
+  50% {
+    left: calc(100% - 52px);
+    transform: translateY(0px) scaleX(-1);
+  }
+  75% {
+    transform: translateY(-4px) scaleX(-1);
+  }
+  98% {
+    left: 24px;
+    transform: translateY(0px) scaleX(-1);
+  }
+  100% {
+    left: 24px;
+    transform: translateY(0px) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-img,
+  .landing-footer-walker {
+    animation: none;
+  }
+}
+
 .landing-footer {
-  margin-top: auto;
   position: relative;
   z-index: 2;
   border-top: 1px solid rgba(148, 163, 184, 0.14);
