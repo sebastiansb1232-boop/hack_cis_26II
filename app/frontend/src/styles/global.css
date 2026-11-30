@@ -1449,7 +1449,12 @@ button {
   }
 
   .landing-footer-track {
-    height: 44px;
+    height: 68px;
+  }
+
+  .landing-footer-walker {
+    width: 94px;
+    height: 46px;
   }
 
   .landing-footer {
