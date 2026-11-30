@@ -1224,7 +1224,7 @@ button {
   z-index: 2;
   max-width: 1200px;
   width: 100%;
-  height: 76px;
+  height: 92px;
   margin: auto auto 0;
   overflow: hidden;
   padding: 0 var(--landing-px);
@@ -1248,8 +1248,8 @@ button {
 
 .landing-footer-walker {
   display: block;
-  width: 110px;
-  height: 54px;
+  width: 134px;
+  height: 66px;
   object-fit: contain;
   image-rendering: pixelated;
   animation: gostiFlip 26s step-end infinite;
@@ -1288,7 +1288,7 @@ button {
     transform: translateY(0px);
   }
   50% {
-    left: calc(100% - var(--landing-px) - 110px);
+    left: calc(100% - var(--landing-px) - 134px);
     transform: translateY(0px);
   }
   68% {
