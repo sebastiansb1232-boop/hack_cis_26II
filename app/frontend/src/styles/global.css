@@ -1028,6 +1028,38 @@ button {
   padding: 24px;
 }
 
+/* Lazy reveal desde los costados */
+.reveal-card {
+  opacity: 0;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-left {
+  transform: translateX(-42px);
+}
+
+.reveal-right {
+  transform: translateX(42px);
+}
+
+.reveal-up {
+  transform: translateY(28px);
+}
+
+.reveal-card.is-visible {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-card {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Scrollspy lateral derecho */
 .landing-scrollspy {
   position: fixed;

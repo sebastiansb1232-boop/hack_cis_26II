@@ -26,29 +26,57 @@ const SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
 export function LandingView({ onEnterLogin }: LandingViewProps) {
   const [activeSection, setActiveSection] =
     useState<LandingSectionId>("inicio");
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const elements = SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => el !== null
-    );
-    if (elements.length === 0) return;
+    const updateActiveFromScroll = () => {
+      const atBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 36;
+      if (atBottom) {
+        setActiveSection("privacidad");
+        return;
+      }
+
+      const threshold = window.innerHeight * 0.42;
+      let current: LandingSectionId = "inicio";
+      for (const sec of SECTIONS) {
+        const el = document.getElementById(sec.id);
+        if (el && el.getBoundingClientRect().top <= threshold) {
+          current = sec.id;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    updateActiveFromScroll();
+    window.addEventListener("scroll", updateActiveFromScroll, { passive: true });
+    window.addEventListener("resize", updateActiveFromScroll);
+    return () => {
+      window.removeEventListener("scroll", updateActiveFromScroll);
+      window.removeEventListener("resize", updateActiveFromScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const targets = document.querySelectorAll<HTMLElement>("[data-reveal-id]");
+    if (targets.length === 0) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target?.id) {
-          setActiveSection(visible[0].target.id as LandingSectionId);
-        }
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const id = entry.target.getAttribute("data-reveal-id");
+          if (id) {
+            setRevealed((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+          }
+          observer.unobserve(entry.target);
+        });
       },
-      {
-        rootMargin: "-25% 0px -45% 0px",
-        threshold: [0.1, 0.35, 0.6],
-      }
+      { threshold: 0.15 }
     );
 
-    elements.forEach((el) => observer.observe(el));
+    targets.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, []);
 
@@ -179,7 +207,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
 
         <div className="landing-grid">
-          <article className="landing-feature-card">
+          <article
+            data-reveal-id="card-1"
+            className={`landing-feature-card reveal-card reveal-left ${
+              revealed["card-1"] ? "is-visible" : ""
+            }`}
+          >
             <div className="landing-feature-icon">
               <Sparkles size={18} color="#38BDF8" />
             </div>
@@ -189,7 +222,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             </p>
           </article>
 
-          <article className="landing-feature-card">
+          <article
+            data-reveal-id="card-2"
+            className={`landing-feature-card reveal-card reveal-up ${
+              revealed["card-2"] ? "is-visible" : ""
+            }`}
+          >
             <div className="landing-feature-icon">
               <Wifi size={18} color="#38BDF8" />
             </div>
@@ -199,7 +237,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             </p>
           </article>
 
-          <article className="landing-feature-card">
+          <article
+            data-reveal-id="card-3"
+            className={`landing-feature-card reveal-card reveal-right ${
+              revealed["card-3"] ? "is-visible" : ""
+            }`}
+          >
             <div className="landing-feature-icon">
               <Shield size={18} color="#38BDF8" />
             </div>
@@ -212,7 +255,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       </section>
 
       <section id="privacidad" className="landing-section" style={{ paddingBottom: 40 }}>
-        <div className="landing-privacy-card">
+        <div
+          data-reveal-id="privacy"
+          className={`landing-privacy-card reveal-card reveal-left ${
+            revealed["privacy"] ? "is-visible" : ""
+          }`}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
             <div className="landing-feature-icon" style={{ marginBottom: 0 }}>
               <ShieldCheck size={18} color="#38BDF8" />
