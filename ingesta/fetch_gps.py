@@ -33,7 +33,7 @@ import requests
 from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DATA_RAW_DIR = ROOT_DIR / "data" / "raw"
+DATA_RAW_DIR = Path("/home/data/raw") if Path("/home/data").exists() else (ROOT_DIR / "data" / "raw")
 CACHE_DIR = DATA_RAW_DIR / "cache_gps"
 
 LIMA_TZ = ZoneInfo("America/Lima")
@@ -50,6 +50,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
     datefmt="%H:%M:%S",
 )
+logging.getLogger("azure").setLevel(logging.WARNING)
 logger = logging.getLogger("gosti.ingesta")
 
 
@@ -205,25 +206,48 @@ class MillenniumApiClient:
         code: str,
         start: datetime,
         end: datetime,
+        max_chunk_days: float = 14.0,
     ) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]], str | None, str | None]:
-        """Descarga historial + eventos paginados para una ventana, dividiendo si hay 422 range_too_large."""
+        """Descarga historial + eventos paginados en ventanas <= max_chunk_days (evita 500/422 por rango grande)."""
+        span_days = (end - start).total_seconds() / 86400.0
+        if span_days > max_chunk_days:
+            all_h: list[dict[str, Any]] = []
+            all_e: list[dict[str, Any]] = []
+            first_desde: str | None = None
+            last_err: str | None = None
+            any_ok = False
+            last_status = 200
+            cur = start
+            while cur < end:
+                nxt = min(end, cur + timedelta(days=max_chunk_days) - timedelta(seconds=1))
+                s, h, e, d, err = self.fetch_window(code, cur, nxt, max_chunk_days=max_chunk_days)
+                last_status = s
+                if s == 200:
+                    any_ok = True
+                    all_h.extend(h)
+                    all_e.extend(e)
+                    if d and not first_desde:
+                        first_desde = d
+                elif err:
+                    last_err = err
+                cur = nxt + timedelta(seconds=1)
+            return (200 if any_ok else last_status), all_h, all_e, first_desde, (None if any_ok else last_err)
+
         params = {
             "from": start.isoformat(),
             "to": end.isoformat(),
             "limit": 2000,
             "page": 1,
         }
-        status, data, err = self._get(code, params)
+        status, data, err = self._get(code, params, max_retries=3)
 
-        if status == 422 and err and "range" in err.lower():
-            span_days = (end - start).total_seconds() / 86400.0
-            if span_days > 3.0:
-                mid = start + timedelta(seconds=(end - start).total_seconds() / 2.0)
-                s1, h1, e1, d1, err1 = self.fetch_window(code, start, mid)
-                s2, h2, e2, d2, err2 = self.fetch_window(code, mid + timedelta(seconds=1), end)
-                final_status = 200 if (s1 == 200 or s2 == 200) else s2
-                return final_status, h1 + h2, e1 + e2, d1 or d2, err1 or err2
-            return status, [], [], None, err
+        if status in (422, 500, 502, 503, 504) and span_days > 3.5:
+            mid = start + timedelta(seconds=(end - start).total_seconds() / 2.0)
+            logger.info("[%s] Dividiendo ventana de %.1fd tras HTTP %d", code, span_days, status)
+            s1, h1, e1, d1, err1 = self.fetch_window(code, start, mid, max_chunk_days=max_chunk_days)
+            s2, h2, e2, d2, err2 = self.fetch_window(code, mid + timedelta(seconds=1), end, max_chunk_days=max_chunk_days)
+            any_ok = s1 == 200 or s2 == 200
+            return (200 if any_ok else s2), h1 + h2, e1 + e2, d1 or d2, (None if any_ok else (err1 or err2))
 
         if status != 200 or not isinstance(data, dict):
             return status, [], [], None, err
@@ -396,6 +420,7 @@ def run_ingestion(
     limit: int | None,
     codes_override: list[str] | None,
     pause_sec: float,
+    chunk_days: float,
     force_refresh: bool,
     upload_azure: bool,
     azure_raw_container: str,
@@ -435,7 +460,7 @@ def run_ingestion(
             continue
 
         status, hist_items, ev_items, desde_eff, err = client.fetch_window(
-            code, CUTOFF_START_LIMA, CUTOFF_END_LIMA
+            code, CUTOFF_START_LIMA, CUTOFF_END_LIMA, max_chunk_days=chunk_days
         )
         tramos = _extract_tramos(code, hist_items) if status == 200 else []
         eventos = _extract_eventos(code, ev_items) if status == 200 else []
@@ -491,6 +516,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="Lote piloto (ej. 5 o 50 unidades)")
     parser.add_argument("--codes", type=str, default=None, help="Lista separada por comas de códigos")
     parser.add_argument("--pause", type=float, default=1.7, help="Pausa entre requests en segundos (~35 req/min)")
+    parser.add_argument("--chunk-days", type=float, default=14.0, help="Tamaño máximo de ventana por petición en días")
     parser.add_argument("--force", action="store_true", help="Ignorar caché local por unidad")
     parser.add_argument("--upload-azure", action="store_true", help="Subir Parquets y log al contenedor privado raw en Azure")
     parser.add_argument("--azure-raw-container", type=str, default="raw")
@@ -502,6 +528,7 @@ def main() -> None:
         limit=args.limit,
         codes_override=codes_override,
         pause_sec=args.pause,
+        chunk_days=args.chunk_days,
         force_refresh=args.force,
         upload_azure=args.upload_azure,
         azure_raw_container=args.azure_raw_container,
