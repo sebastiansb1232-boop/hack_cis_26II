@@ -17,11 +17,13 @@ Cumplimiento estricto v1.7 y Ley N.° 29733:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import logging
 import os
 import re
 import sys
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -470,12 +472,42 @@ def _extract_eventos(code: str, ev_items: list[dict[str, Any]]) -> list[dict[str
     return rows
 
 
+def _flush_outputs(
+    all_tramos: list[dict[str, Any]],
+    all_eventos: list[dict[str, Any]],
+    ingesta_log: dict[str, Any],
+    upload_azure: bool,
+    azure_raw_container: str,
+) -> None:
+    tramos_path = DATA_RAW_DIR / "gps_tramos.parquet"
+    eventos_path = DATA_RAW_DIR / "gps_eventos.parquet"
+    log_path = DATA_RAW_DIR / "ingesta_log.json"
+
+    tramos_df = pd.DataFrame(all_tramos)
+    if not tramos_df.empty:
+        tramos_df = tramos_df.drop_duplicates(subset=["codigo_unidad", "timestamp_inicio_lima"])
+    tramos_df.to_parquet(tramos_path, index=False)
+
+    eventos_df = pd.DataFrame(all_eventos)
+    if not eventos_df.empty:
+        eventos_df = eventos_df.drop_duplicates(subset=["codigo_unidad", "event_id"])
+    eventos_df.to_parquet(eventos_path, index=False)
+
+    log_path.write_text(json.dumps(ingesta_log, indent=2, ensure_ascii=False), encoding="utf-8")
+    logger.info("Checkpoint guardado: tramos=%d | eventos=%d", len(tramos_df), len(eventos_df))
+
+    if upload_azure:
+        _upload_to_azure([tramos_path, eventos_path, log_path], azure_raw_container)
+
+
 def run_ingestion(
     excel_path: Path,
     limit: int | None,
     codes_override: list[str] | None,
     pause_sec: float,
     chunk_days: float,
+    workers: int,
+    checkpoint_every: int,
     force_refresh: bool,
     upload_azure: bool,
     azure_raw_container: str,
@@ -493,8 +525,14 @@ def run_ingestion(
     if limit is not None and limit > 0:
         codes = codes[:limit]
 
-    logger.info("Iniciando ingesta batch de %d unidades (corte <= %s)", len(codes), CUTOFF_END_LIMA.isoformat())
-    client = MillenniumApiClient(base_url=base_url, api_key=api_key, pause_sec=pause_sec)
+    safe_workers = max(1, min(8, int(workers)))
+    logger.info(
+        "Iniciando ingesta batch de %d unidades (chunk=%.1fd, workers=%d, corte <= %s)",
+        len(codes),
+        chunk_days,
+        safe_workers,
+        CUTOFF_END_LIMA.isoformat(),
+    )
 
     all_tramos: list[dict[str, Any]] = []
     all_eventos: list[dict[str, Any]] = []
@@ -505,15 +543,30 @@ def run_ingestion(
         "unidades": {},
     }
 
-    for idx, code in enumerate(codes, start=1):
+    pending_codes: list[str] = []
+    for code in codes:
         cache_file = CACHE_DIR / f"{code}.json"
         if cache_file.exists() and not force_refresh:
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
             all_tramos.extend(cached.get("tramos", []))
             all_eventos.extend(cached.get("eventos", []))
             ingesta_log["unidades"][code] = cached.get("log", {"status_code": 200, "error": None})
-            continue
+        else:
+            pending_codes.append(code)
 
+    done_count = len(codes) - len(pending_codes)
+    if done_count > 0:
+        logger.info("Cargadas %d unidades desde caché local; pendientes: %d", done_count, len(pending_codes))
+
+    thread_local = threading.local()
+
+    def _get_client() -> MillenniumApiClient:
+        if not hasattr(thread_local, "client"):
+            thread_local.client = MillenniumApiClient(base_url=base_url, api_key=api_key, pause_sec=pause_sec)
+        return thread_local.client
+
+    def _process_one(code: str) -> tuple[str, dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+        client = _get_client()
         status, hist_items, ev_items, desde_eff, err = client.fetch_window(
             code, CUTOFF_START_LIMA, CUTOFF_END_LIMA, max_chunk_days=chunk_days
         )
@@ -531,38 +584,39 @@ def run_ingestion(
             "desde_efectivo_lima": desde_lima.isoformat() if desde_lima else None,
             "cobertura_recortada": cobertura_recortada,
         }
-        ingesta_log["unidades"][code] = unit_log
-
-        # Guardamos caché limpia (sin lat/lng/address) para reanudar sin re-descargar
+        cache_file = CACHE_DIR / f"{code}.json"
         cache_file.write_text(
             json.dumps({"log": unit_log, "tramos": tramos, "eventos": eventos}, ensure_ascii=False),
             encoding="utf-8",
         )
-        all_tramos.extend(tramos)
-        all_eventos.extend(eventos)
+        return code, unit_log, tramos, eventos
 
-        if idx <= 5 or idx % 5 == 0 or idx == len(codes):
-            logger.info("Progreso: %d/%d unidades | tramos=%d | eventos=%d", idx, len(codes), len(all_tramos), len(all_eventos))
+    if pending_codes:
+        with ThreadPoolExecutor(max_workers=safe_workers) as pool:
+            futures = {pool.submit(_process_one, c): c for c in pending_codes}
+            for fut in as_completed(futures):
+                code, unit_log, tramos, eventos = fut.result()
+                done_count += 1
+                ingesta_log["unidades"][code] = unit_log
+                all_tramos.extend(tramos)
+                all_eventos.extend(eventos)
 
-    tramos_path = DATA_RAW_DIR / "gps_tramos.parquet"
-    eventos_path = DATA_RAW_DIR / "gps_eventos.parquet"
-    log_path = DATA_RAW_DIR / "ingesta_log.json"
+                if done_count <= 5 or done_count % 5 == 0 or done_count == len(codes):
+                    logger.info(
+                        "Progreso: %d/%d unidades | %s (status=%s, tramos=%d, ev=%d) | acum_tramos=%d",
+                        done_count,
+                        len(codes),
+                        code,
+                        unit_log["status_code"],
+                        len(tramos),
+                        len(eventos),
+                        len(all_tramos),
+                    )
+                if checkpoint_every > 0 and done_count % checkpoint_every == 0 and done_count < len(codes):
+                    _flush_outputs(all_tramos, all_eventos, ingesta_log, upload_azure, azure_raw_container)
 
-    tramos_df = pd.DataFrame(all_tramos)
-    if not tramos_df.empty:
-        tramos_df = tramos_df.drop_duplicates(subset=["codigo_unidad", "timestamp_inicio_lima"])
-    tramos_df.to_parquet(tramos_path, index=False)
-
-    eventos_df = pd.DataFrame(all_eventos)
-    if not eventos_df.empty:
-        eventos_df = eventos_df.drop_duplicates(subset=["codigo_unidad", "event_id"])
-    eventos_df.to_parquet(eventos_path, index=False)
-
-    log_path.write_text(json.dumps(ingesta_log, indent=2, ensure_ascii=False), encoding="utf-8")
-    logger.info("Guardado local completado: %s, %s, %s", tramos_path.name, eventos_path.name, log_path.name)
-
-    if upload_azure:
-        _upload_to_azure([tramos_path, eventos_path, log_path], azure_raw_container)
+    _flush_outputs(all_tramos, all_eventos, ingesta_log, upload_azure, azure_raw_container)
+    logger.info("Ingesta finalizada (%d/%d unidades).", done_count, len(codes))
 
 
 def main() -> None:
@@ -570,8 +624,10 @@ def main() -> None:
     parser.add_argument("--excel", type=Path, default=DATA_RAW_DIR / DEFAULT_EXCEL_NAME)
     parser.add_argument("--limit", type=int, default=None, help="Lote piloto (ej. 5 o 50 unidades)")
     parser.add_argument("--codes", type=str, default=None, help="Lista separada por comas de códigos")
-    parser.add_argument("--pause", type=float, default=0.5, help="Pausa entre requests en segundos")
-    parser.add_argument("--chunk-days", type=float, default=3.0, help="Tamaño máximo de ventana por petición en días")
+    parser.add_argument("--pause", type=float, default=0.4, help="Pausa entre requests por worker (segundos)")
+    parser.add_argument("--chunk-days", type=float, default=4.0, help="Tamaño máximo de ventana por petición en días")
+    parser.add_argument("--workers", type=int, default=6, help="Workers paralelos (6 workers ≈ 40-50 req/min)")
+    parser.add_argument("--checkpoint-every", type=int, default=50, help="Guardar y subir Parquets cada N unidades")
     parser.add_argument("--force", action="store_true", help="Ignorar caché local por unidad")
     parser.add_argument("--upload-azure", action="store_true", help="Subir Parquets y log al contenedor privado raw en Azure")
     parser.add_argument("--azure-raw-container", type=str, default="raw")
@@ -584,6 +640,8 @@ def main() -> None:
         codes_override=codes_override,
         pause_sec=args.pause,
         chunk_days=args.chunk_days,
+        workers=args.workers,
+        checkpoint_every=args.checkpoint_every,
         force_refresh=args.force,
         upload_azure=args.upload_azure,
         azure_raw_container=args.azure_raw_container,
