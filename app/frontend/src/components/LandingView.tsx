@@ -155,18 +155,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         <div className="landing-actions">
           <button
             type="button"
-            className="landing-btn-outline"
+            className="landing-btn-primary"
             onClick={onEnterLogin}
           >
             <Lock size={14} />
             Iniciar sesión
-          </button>
-          <button
-            type="button"
-            className="landing-btn-primary"
-            onClick={onEnterLogin}
-          >
-            Ir a la consola
           </button>
         </div>
       </header>
