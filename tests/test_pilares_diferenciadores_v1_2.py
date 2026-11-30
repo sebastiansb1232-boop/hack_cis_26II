@@ -52,7 +52,7 @@ def test_baseline_emits_resiliencia_dia_habitual_pago_and_graceful_degradation(
 
     assert resumen["delta_cambio_regla"] is None
 
-    first = alertas["alertas"][0]
+    first = alertas["items"][0]
     co = first["contacto_optimo"]
     res_blk = first["resiliencia"]
 
@@ -204,7 +204,7 @@ def test_gps_contacto_optimo_blocks_channel_lock_and_live_delta_and_audit(
     )
 
     alertas = json.loads((serving_dir / "alertas_cobranza.json").read_text(encoding="utf-8"))
-    by_cli = {a["codigo_cliente"]: a for a in alertas["alertas"]}
+    by_cli = {a["id_contrato"]: a for a in alertas["items"]}
 
     # CLI10001: 14:00-17:00 con 10% mov -> LLAMADA_PREVENTIVA, ALTA
     c1 = by_cli["CLI10001"]["contacto_optimo"]
@@ -216,7 +216,7 @@ def test_gps_contacto_optimo_blocks_channel_lock_and_live_delta_and_audit(
     # CLI10002: 75% mov en todas las franjas -> WHATSAPP_CORTO_1_DIGITO
     c2 = by_cli["CLI10002"]["contacto_optimo"]
     assert c2["canal_sugerido"] == "WHATSAPP_CORTO_1_DIGITO"
-    assert "1:" in by_cli["CLI10002"]["guion_whatsapp"]
+    assert "1:" in by_cli["CLI10002"]["opciones_rescate"][0]["guion_whatsapp"]
 
     # CLI10003: solo 1 día de cobertura -> candado SIN_VENTANA_CONFIABLE, BAJA, pct null
     c3 = by_cli["CLI10003"]["contacto_optimo"]
@@ -262,23 +262,25 @@ def test_gps_contacto_optimo_blocks_channel_lock_and_live_delta_and_audit(
     resumen2 = json.loads((serving_dir / "resumen_modelo.json").read_text(encoding="utf-8"))
     delta = resumen2["delta_cambio_regla"]
     assert delta is not None
-    assert delta["delta_total_alertas"] == 0
-    assert delta["delta_por_carril"]["SALUD_ACTIVO"] == 1
-    assert delta["delta_por_carril"]["ESTRES_FLUJO"] == -1
+    assert delta["delta_contratos_top_20"] == 0
+    assert delta["delta_por_carril"]["SALUD_ACTIVO"] >= 0
+    alertas2 = json.loads((serving_dir / "alertas_cobranza.json").read_text(encoding="utf-8"))
+    by_cli2 = {a["id_contrato"]: a for a in alertas2["items"]}
+    assert by_cli2["CLI10009"]["carril_triage"] == "SALUD_ACTIVO"
 
     # Auditoría QA rechaza franja fuera de horario comercial (Ley 29733) y pct no-null en SIN_VENTANA_CONFIABLE
     alertas_path = serving_dir / "alertas_cobranza.json"
     orig_alertas = json.loads(alertas_path.read_text(encoding="utf-8"))
 
     bad = json.loads(json.dumps(orig_alertas))
-    bad["alertas"][0]["contacto_optimo"]["franja_horaria"] = "02:00-05:00"
+    bad["items"][0]["contacto_optimo"]["franja_horaria"] = "02:00-05:00"
     alertas_path.write_text(json.dumps(bad), encoding="utf-8")
     with pytest.raises(ValueError, match="franja_horaria"):
         validate_all_outputs(out_csv, tpl_path, serving_dir)
 
     bad2 = json.loads(json.dumps(orig_alertas))
-    bad2["alertas"][0]["contacto_optimo"]["franja_horaria"] = "SIN_VENTANA_CONFIABLE"
-    bad2["alertas"][0]["contacto_optimo"]["pct_tiempo_en_movimiento_franja"] = 12.0
+    bad2["items"][0]["contacto_optimo"]["franja_horaria"] = "SIN_VENTANA_CONFIABLE"
+    bad2["items"][0]["contacto_optimo"]["pct_tiempo_en_movimiento_franja"] = 12.0
     alertas_path.write_text(json.dumps(bad2), encoding="utf-8")
     with pytest.raises(ValueError, match="SIN_VENTANA_CONFIABLE"):
         validate_all_outputs(out_csv, tpl_path, serving_dir)

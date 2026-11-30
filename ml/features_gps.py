@@ -31,7 +31,15 @@ MANIPULATION_EVENTS = {
     "posible manipulación",
 }
 HEALTH_EVENTS = {"bateria baja", "batería baja", "crash detection"}
+CRASH_EVENTS = {"crash detection"}
+BATTERY_LOW_EVENTS = {"bateria baja", "batería baja"}
 RISKY_DRIVING_EVENTS = {"overspeed", "frenado brusco"}
+FRICTION_EVENTS = {
+    "idle_duration",
+    "frenado brusco",
+    "aceleracion brusca",
+    "aceleración brusca",
+}
 TECH_FAIL_EVENTS = {"error de satelite", "error de satélite"}
 
 GPS_FEATURE_COLS = [
@@ -143,30 +151,86 @@ def _empty_commercial_blocks() -> dict[str, Any]:
     for key, _, _, _ in COMMERCIAL_BLOCKS:
         out[f"pct_mov_bloque_{key}"] = np.nan
         out[f"dias_cov_bloque_{key}"] = 0
+        out[f"vel_prom_drive_bloque_{key}"] = np.nan
+        out[f"eventos_friccion_bloque_{key}"] = 0
     return out
 
 
-def _compute_commercial_blocks(tr_30d: pd.DataFrame) -> dict[str, Any]:
-    """Calcula % de movimiento y días de cobertura válida por bloque comercial (08:00-19:00 Lima)."""
+def _compute_commercial_blocks(
+    tr_30d: pd.DataFrame,
+    ev_30d: pd.DataFrame | None = None,
+) -> dict[str, Any]:
+    """Calcula % de movimiento, cobertura y fricción vial por bloque comercial (08:00-19:00 Lima)."""
     out = _empty_commercial_blocks()
-    if tr_30d.empty:
-        return out
+    if not tr_30d.empty:
+        mov = tr_30d["duracion_mov_seg"].fillna(0.0)
+        det = tr_30d["duracion_detenido_seg"].fillna(0.0)
+        total_obs = mov + det
+        valid_mask = total_obs > 0
 
-    mov = tr_30d["duracion_mov_seg"].fillna(0.0)
-    det = tr_30d["duracion_detenido_seg"].fillna(0.0)
-    total_obs = mov + det
-    valid_mask = total_obs > 0
+        for key, _, start_h, end_h in COMMERCIAL_BLOCKS:
+            blk_mask = valid_mask & (tr_30d["_hora"] >= start_h) & (tr_30d["_hora"] < end_h)
+            if not blk_mask.any():
+                continue
+            sub = tr_30d.loc[blk_mask]
+            sub_mov = float(mov.loc[blk_mask].sum())
+            sub_tot = float(total_obs.loc[blk_mask].sum())
+            out[f"dias_cov_bloque_{key}"] = int(sub["_fecha_dia"].nunique())
+            out[f"pct_mov_bloque_{key}"] = (
+                round((sub_mov / sub_tot) * 100.0, 2) if sub_tot > 0 else np.nan
+            )
+            drive_sub = sub[sub["_is_drive"]]
+            if not drive_sub.empty and drive_sub["velocidad_prom_kmh"].notna().any():
+                out[f"vel_prom_drive_bloque_{key}"] = round(
+                    float(drive_sub["velocidad_prom_kmh"].mean()), 2
+                )
 
-    for key, _, start_h, end_h in COMMERCIAL_BLOCKS:
-        blk_mask = valid_mask & (tr_30d["_hora"] >= start_h) & (tr_30d["_hora"] < end_h)
-        if not blk_mask.any():
-            continue
-        sub = tr_30d.loc[blk_mask]
-        sub_mov = float(mov.loc[blk_mask].sum())
-        sub_tot = float(total_obs.loc[blk_mask].sum())
-        out[f"dias_cov_bloque_{key}"] = int(sub["_fecha_dia"].nunique())
-        out[f"pct_mov_bloque_{key}"] = round((sub_mov / sub_tot) * 100.0, 2) if sub_tot > 0 else np.nan
+    if ev_30d is not None and not ev_30d.empty:
+        fric = ev_30d[ev_30d["_tipo_norm"].isin(FRICTION_EVENTS)]
+        if not fric.empty:
+            ev_hora = fric["_ts_lima"].dt.hour.astype(float)
+            for key, _, start_h, end_h in COMMERCIAL_BLOCKS:
+                cnt = int(((ev_hora >= start_h) & (ev_hora < end_h)).sum())
+                out[f"eventos_friccion_bloque_{key}"] = cnt
     return out
+
+
+def _normalize_event_type(ev: pd.DataFrame) -> pd.Series:
+    """Normaliza tipo de evento soportando `tipo_evento` (v1.2) y `type` + `message_norm` (v1.7)."""
+    if "tipo_evento" in ev.columns:
+        return ev["tipo_evento"].fillna("").astype(str).str.strip().str.lower()
+    t_col = (
+        ev["type"].fillna("").astype(str).str.strip().str.lower()
+        if "type" in ev.columns
+        else pd.Series("", index=ev.index, dtype=str)
+    )
+    m_col = (
+        ev["message_norm"].fillna("").astype(str).str.strip().str.lower()
+        if "message_norm" in ev.columns
+        else pd.Series("", index=ev.index, dtype=str)
+    )
+    use_msg = (t_col == "custom") | (t_col == "")
+    return pd.Series(
+        np.where(use_msg & (m_col != ""), m_col, np.where(t_col != "", t_col, m_col)),
+        index=ev.index,
+        dtype=str,
+    )
+
+
+def _extract_health_events_7d(ev_7d: pd.DataFrame) -> tuple[int, list[str]]:
+    """Extrae conteo de Crash Detection (7d) y lista legible de eventos de salud en 7d."""
+    if ev_7d.empty:
+        return 0, []
+    crash_cnt = int(ev_7d["_tipo_norm"].isin(CRASH_EVENTS).sum())
+    labels: list[str] = []
+    stops = ev_7d[ev_7d["_tipo_norm"] == "stop_duration"]["duration_seconds"]
+    if stops.notna().any() and float(stops.max() / 3600.0) >= 48.0:
+        labels.append("stop_duration (>48h)")
+    if int(ev_7d["_tipo_norm"].isin(BATTERY_LOW_EVENTS).sum()) > 0:
+        labels.append("Bateria Baja")
+    if crash_cnt > 0:
+        labels.append("Crash Detection")
+    return crash_cnt, labels
 
 
 def _empty_gps_row(
@@ -199,6 +263,8 @@ def _empty_gps_row(
         "max_offline_horas_14d": np.nan,
         "conteo_manipulacion_14d": 0 if not has_api_error else np.nan,
         "conteo_falla_tecnica_gps_14d": 0 if not has_api_error else np.nan,
+        "conteo_crash_7d": 0,
+        "eventos_salud_7d_lista": [],
         **_empty_commercial_blocks(),
     }
 
@@ -227,7 +293,7 @@ def build_gps_features(
         ts_col = "timestamp_lima" if "timestamp_lima" in ev.columns else "timestamp_inicio_lima"
         ev["_ts_lima"] = _to_lima_series(ev[ts_col])
         ev = ev[ev["_ts_lima"].notna() & (ev["_ts_lima"] <= cutoff_end)].copy()
-        ev["_tipo_norm"] = ev["tipo_evento"].fillna("").astype(str).str.strip().str.lower()
+        ev["_tipo_norm"] = _normalize_event_type(ev)
         ev["duration_seconds"] = pd.to_numeric(
             ev.get("duration_seconds", pd.Series(dtype=float)), errors="coerce"
         )
@@ -247,6 +313,10 @@ def build_gps_features(
         tr["distancia_km"] = pd.to_numeric(tr["distancia_km"], errors="coerce")
         tr["duracion_mov_seg"] = pd.to_numeric(tr["duracion_mov_seg"], errors="coerce")
         tr["duracion_detenido_seg"] = pd.to_numeric(tr["duracion_detenido_seg"], errors="coerce")
+        if "velocidad_prom_kmh" in tr.columns:
+            tr["velocidad_prom_kmh"] = pd.to_numeric(tr["velocidad_prom_kmh"], errors="coerce")
+        else:
+            tr["velocidad_prom_kmh"] = np.nan
         if "bateria_ext_min_v" in tr.columns:
             tr["bateria_ext_min_v"] = pd.to_numeric(tr["bateria_ext_min_v"], errors="coerce")
         else:
@@ -305,6 +375,9 @@ def build_gps_features(
                 stops_7d = ev_7d[ev_7d["_tipo_norm"] == "stop_duration"]["duration_seconds"]
                 if stops_7d.notna().any():
                     row["max_parada_horas_7d"] = float(stops_7d.max() / 3600.0)
+                crash_cnt, salud_labels = _extract_health_events_7d(ev_7d)
+                row["conteo_crash_7d"] = crash_cnt
+                row["eventos_salud_7d_lista"] = salud_labels
             rows.append(row)
             continue
 
@@ -399,10 +472,11 @@ def build_gps_features(
             float(int(tr_7d["bloqueo_activo"].any())) if not tr_7d.empty else np.nan
         )
 
-        # Eventos en ventanas de 7d y 14d
+        # Eventos en ventanas de 7d, 14d y 30d
         if g_ev is not None and not g_ev.empty:
             ev_7d = g_ev[g_ev["_ts_lima"] > win_7d_start]
             ev_14d = g_ev[g_ev["_ts_lima"] > win_14d_start]
+            ev_30d = g_ev[g_ev["_ts_lima"] > win_30d_start]
             stops_7d = ev_7d[ev_7d["_tipo_norm"] == "stop_duration"]["duration_seconds"]
             max_parada_horas_7d = float(stops_7d.max() / 3600.0) if stops_7d.notna().any() else np.nan
             off_14d = ev_14d[ev_14d["_tipo_norm"] == "offline_duration"]["duration_seconds"]
@@ -412,7 +486,9 @@ def build_gps_features(
             conteo_riesgosa_14d = int(ev_14d["_tipo_norm"].isin(RISKY_DRIVING_EVENTS).sum())
             conteo_manip_14d = int(ev_14d["_tipo_norm"].isin(MANIPULATION_EVENTS).sum())
             conteo_falla_ev_14d = int(ev_14d["_tipo_norm"].isin(TECH_FAIL_EVENTS).sum())
+            conteo_crash_7d, eventos_salud_7d_lista = _extract_health_events_7d(ev_7d)
         else:
+            ev_30d = None
             max_parada_horas_7d = np.nan
             max_offline_horas_14d = np.nan
             conteo_night_14d = 0
@@ -420,6 +496,8 @@ def build_gps_features(
             conteo_riesgosa_14d = 0
             conteo_manip_14d = 0
             conteo_falla_ev_14d = 0
+            conteo_crash_7d = 0
+            eventos_salud_7d_lista = []
 
         # Caída sostenida de potencia de señal (< 20%) suma como señal técnica si ocurre
         tr_14d = g_tr[g_tr["_ts_lima"] > win_14d_start]
@@ -456,7 +534,9 @@ def build_gps_features(
                 "max_offline_horas_14d": max_offline_horas_14d,
                 "conteo_manipulacion_14d": conteo_manip_14d,
                 "conteo_falla_tecnica_gps_14d": conteo_falla_tecnica_14d,
-                **_compute_commercial_blocks(tr_30d),
+                "conteo_crash_7d": conteo_crash_7d,
+                "eventos_salud_7d_lista": eventos_salud_7d_lista,
+                **_compute_commercial_blocks(tr_30d, ev_30d),
             }
         )
 

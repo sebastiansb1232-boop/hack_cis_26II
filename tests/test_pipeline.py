@@ -142,8 +142,8 @@ def test_pipeline_end_to_end_contract_and_prepaid_shield(tmp_path: Path) -> None
     assert float(pred.loc[pred["codigo_cliente"] == "CLI10000", "probabilidad"].iloc[0]) == 0.0
 
     summary = json.loads((serving_dir / "resumen_modelo.json").read_text(encoding="utf-8"))
-    assert summary["schema_version"] == "1.2"
-    assert summary["clientes_prepagados_forzados_cero"] == 1
+    assert summary["schema_version"] == "1.5"
+    assert summary["escudo_antifriccion"]["contratos_prepagado_total"] == 1
 
 
 def test_no_future_leakage_and_refinanciada_excluded(tmp_path: Path) -> None:

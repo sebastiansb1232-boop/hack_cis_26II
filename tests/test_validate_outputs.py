@@ -44,7 +44,7 @@ def test_validate_all_outputs_passes_on_valid_run_and_catches_zero_imputation(
     # Inyectar un 0.0 ilícito en un contrato SIN_SENAL -> el auditor debe fallar
     alertas_path = serving_dir / "alertas_cobranza.json"
     alertas = json.loads(alertas_path.read_text(encoding="utf-8"))
-    alertas["alertas"][0]["metricas_gps"]["km_diarios_7d"] = 0.0
+    alertas["items"][0]["pulso_operativo"]["km_diarios_7d"] = 0.0
     alertas_path.write_text(json.dumps(alertas), encoding="utf-8")
 
     with pytest.raises(ValueError, match="SIN_SENAL"):
@@ -79,6 +79,7 @@ def test_live_rule_change_updates_serving_outputs_in_one_run(tmp_path: Path) -> 
     )
 
     alertas = json.loads((serving_dir / "alertas_cobranza.json").read_text(encoding="utf-8"))
-    altos = [a for a in alertas["alertas"] if a["nivel_riesgo"] == "alto"]
-    assert len(altos) == len(alertas["alertas"])
+    non_prepaid = [a for a in alertas["items"] if a["motivo_proteccion"] != "PREPAGADO_TOTAL"]
+    altos = [a for a in non_prepaid if a["prioridad"] == "ALTA"]
+    assert len(altos) == len(non_prepaid)
     assert validate_all_outputs(out_csv, tpl_path, serving_dir)["ok"] is True
