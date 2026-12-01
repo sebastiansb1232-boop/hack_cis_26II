@@ -90,3 +90,48 @@ Variables adicionales de seguridad y despliegue en `app/backend/config.py`:
 - `ADMIN_TOKEN` (token opcional para endpoints administrativos).
 - `CORS_ORIGINS` (o `ALLOWED_ORIGINS`, lista separada por comas).
 - `GESTIONES_DB_PATH` (ruta SQLite para persistir gestiones registradas vía `PATCH /api/v1/contratos/{id}/gestion`).
+
+## 5. Protección de Infraestructura, Backend, Azure y Render (NO romper deploys)
+
+Lee estas reglas **antes** de editar archivos o sobrescribir resultados en `main` o en Azure Blob Storage:
+
+### Archivos PROHIBIDOS de romper o mover (rompen el deploy automático)
+- `requirements.txt` (en la raíz): lo usa GitHub Actions para desplegar Azure App Service (`pip install -r requirements.txt`). **NO agregues `lightgbm`, `shap`, `pandas`, `pyarrow` ni `scikit-learn` aquí** — debe contener únicamente las librerías ligeras del backend (`fastapi`, `uvicorn`, `pydantic`, `azure-storage-blob`).
+- `.github/workflows/main_millennium-api-hackcis.yml`: pipeline OIDC hacia Azure App Service (`millennium-api-hackcis`). No modificar ni borrar.
+- `app/__init__.py` y `app/backend/*` (`config.py`, `storage.py`, `main.py`, `requirements.txt`): el servidor en Azure arranca con `python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8000`. No renombrar la carpeta ni alterar las rutas `/api/v1/*`.
+- `app/frontend/*`: Render Static Site compila con `Root Directory: app/frontend`, comando `npm install && npm run build`, `Publish Directory: dist`.
+
+### Qué SÍ puedes editar y sobrescribir libremente (cero riesgo para producción)
+- Todo dentro de `ml/`, `config/reglas_cobranza.json`, `tests/` y documentación acordada.
+- Los 2 JSON en el contenedor privado `serving/` de Azure Blob Storage (`alertas_cobranza.json` y `resumen_modelo.json`) con `overwrite=True`.
+- Los CSV de entregables en el contenedor privado `outputs/` (`predicciones_contrato.csv`, `predicciones_cuota.csv`).
+
+### Contrato exacto que espera el Backend (`app/backend/main.py`) al leer `serving/`
+El backend en Azure corre con `MILLENNIUM_DATA_DIR=azure` (lee desde Azure Blob privado `serving/` y mantiene espejo local en `/home/data/cache_serving/`). Al regenerar y subir los 2 JSON:
+1. **`alertas_cobranza.json`:**
+   - `"schema_version": "1.5"`
+   - `"items": [...]` (lista de contratos). Cada ítem **debe** incluir:
+     - `"id_contrato"` (string único, índice O(1))
+     - `"codigo_unidad"` (string)
+     - `"probabilidad_atraso"` (float `0.0–1.0` o `null`)
+     - `"en_top_20"` (bool), `"protegido"` (bool), `"motivo_proteccion"` (string o `null`)
+     - `"carril_triage"` (`"SALUD_ACTIVO"` | `"ESTRES_FLUJO"` | `"TELEMETRIA_CONTROL"`)
+     - `"alerta_invisible_gps"` (bool)
+     - `"contacto_optimo"`: objeto con `"franja_horaria"` y `"canal_sugerido"`
+   - **Privacidad (Ley N.° 29733):** nunca incluir `lat`, `lng`, `address` ni convertir `null` en `0` cuando `estado_gps == "SIN_SENAL"`.
+2. **`resumen_modelo.json`:** debe incluir `"schema_version": "1.5"` y respetar los tipos de `app/frontend/src/types/api.ts`.
+3. **Validación obligatoria antes de subir:** ejecutar siempre `python ml/validate_outputs.py` antes de sobrescribir `serving/`.
+
+### Cómo refrescar la web en producción tras sobrescribir `serving/` (sin reiniciar Azure)
+1. Subir `alertas_cobranza.json` y `resumen_modelo.json` al contenedor `serving/` de Azure Blob Storage (`overwrite=True`).
+2. Autenticarse vía `POST https://millennium-api-hackcis-g9azg4fkbnh4h9cn.chilecentral-01.azurewebsites.net/api/v1/auth/login` con `DEMO_USER` y `DEMO_PASSWORD` para obtener `access_token`.
+3. Recargar memoria vía `POST https://millennium-api-hackcis-g9azg4fkbnh4h9cn.chilecentral-01.azurewebsites.net/api/v1/admin/reload` con header `Authorization: Bearer <access_token>`.
+   - Respuesta esperada: `{"status": "reloaded", "schema_version": "1.5", "source": "azure_blob", "data_mode": "real", "total_contratos": 492, ...}`.
+   - La web en `https://hack-cis-26ii-1.onrender.com/` reflejará los nuevos resultados al instante.
+
+### Insumos ya descargados en Azure Blob privado (`raw/`) — NO volver a descargar la API
+- **Entregable 1 (`<= 2026-11-01`, 498/498 unidades, 0 errores):** `gps_tramos.parquet` (`3,052,520` filas), `gps_eventos.parquet` (`2,551,172` filas), `ingesta_log.json`, `millennium-cuotas-y-pagos-1nov.xlsx`, `plantilla_predicciones.csv` (492).
+- **Entregable 2 (`2026-11-02` a `2026-11-08`, 351/351 unidades):** `gps_tramos_sem_nov2_8.parquet` (`560,959` filas), `gps_eventos_sem_nov2_8.parquet` (`501,095` filas), `ingesta_log_sem_nov2_8.json`, `plantilla_predicciones_cuota.csv` (702).
+
+### Regla inviolable de Git (Ley N.° 29733)
+- **NUNCA** subir `.env`, `data/`, `outputs/`, `*.xlsx`, `*.parquet`, `*.db`, `*.csv` reales, `X_API_KEY`, `DEMO_PASSWORD` ni `AZURE_STORAGE_CONNECTION_STRING` a GitHub.
