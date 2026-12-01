@@ -102,6 +102,44 @@ def _compute_delta_cambio_regla(
     }
 
 
+def attach_cuota_predictions_to_items(
+    items: list[dict[str, Any]],
+    score_cuota_df: pd.DataFrame | None,
+) -> list[dict[str, Any]]:
+    """Enriquecimiento aditivo v1.5: adjunta predicción por Cuota (Entregable 2) a cada Contrato."""
+    if score_cuota_df is None or score_cuota_df.empty:
+        return items
+
+    by_client: dict[str, list[dict[str, Any]]] = {}
+    ordered = score_cuota_df.sort_values(["codigo_cliente", "fecha_esperada", "n_cuota"])
+    for row in ordered.itertuples(index=False):
+        cli = str(row.codigo_cliente).strip()
+        fecha_str = (
+            str(row.fecha_esperada_str)
+            if hasattr(row, "fecha_esperada_str")
+            else pd.Timestamp(row.fecha_esperada).strftime("%Y-%m-%d")
+        )
+        by_client.setdefault(cli, []).append(
+            {
+                "n_cuota": int(row.n_cuota),
+                "fecha_esperada": fecha_str,
+                "horizonte_semana": int(row.horizonte_semana),
+                "probabilidad": round(float(row.probabilidad), 6),
+                "en_top_20_cuotas": bool(row.en_top_20_cuotas),
+                "prepagada": bool(int(row.cuota_ya_pagada_al_corte) == 1),
+            }
+        )
+
+    for item in items:
+        cli = str(item.get("id_contrato") or item.get("codigo_cliente") or "").strip()
+        cuotas = by_client.get(cli, [])
+        item["prediccion_cuotas"] = {
+            "elegible_entregable_2": len(cuotas) > 0,
+            "cuotas": cuotas,
+        }
+    return items
+
+
 def export_serving_bundle(
     items: list[dict[str, Any]],
     distribucion_carriles: dict[str, int],
@@ -109,6 +147,7 @@ def export_serving_bundle(
     serving_dir: str | Path,
     regla_negocio_activa: str = "R1_BASE",
     hallazgo_bonus: dict[str, Any] | None = None,
+    cuota_summary: dict[str, Any] | None = None,
 ) -> dict[str, Path]:
     """Exporta los 2 contratos JSON unificados (`schema_version: 1.5`) en `serving_dir`."""
     serving = Path(serving_dir)
@@ -183,6 +222,8 @@ def export_serving_bundle(
         "hallazgo_bonus": hallazgo_bonus or _default_hallazgo_bonus(modo),
         "delta_cambio_regla": delta_cambio_regla,
     }
+    if cuota_summary is not None:
+        resumen_payload["entregable_2_cuota"] = cuota_summary
     resumen_path = _write_json(serving / "resumen_modelo.json", resumen_payload)
     return {
         "alertas_cobranza": alertas_path,

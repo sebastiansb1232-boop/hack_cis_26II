@@ -5,6 +5,8 @@ outputs/
 *.parquet
 *.db
 plantilla_predicciones.csv
+plantilla_predicciones_cuota.csv
+predicciones_*.csv
 .env
 .venv/
 __pycache__/
