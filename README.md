@@ -1,151 +1,133 @@
 <div align="center">
-  <img src="app/frontend/public/gosti-hero.png" alt="Gosti — Mascota oficial" width="124" />
-
-  <h1>Gosti</h1>
+  <img src="app/frontend/public/gosti-hero.png" alt="Gosti — Mascota del proyecto" width="140" />
+  <h1>Gosti — Inteligencia Preventiva para Cobranzas</h1>
   <p>
-    <strong>Inteligencia preventiva para cobranzas y gestión de activos</strong><br />
-    <em>«Anticipa el riesgo. Acompaña a tiempo.»</em>
+    <strong>Del volante a la cuota:</strong> anticipación de atrasos de 7 o más días combinando telemetría GPS e historial de pagos para <strong>Millennium</strong> (HACK[CIS] UNI 2026 — Equipo <em>El Dorado y Asociados</em>).
   </p>
-
   <p>
-    Solución de <strong>El Dorado y Asociados</strong> para <strong>Millennium</strong> ·
-    <strong>HACK[CIS] UNI 2026</strong> · Reto <em>«Del volante a la cuota»</em>
-  </p>
-
-  <p>
-    <img src="https://img.shields.io/badge/HACK%5BCIS%5D_UNI-2026-0F172A?style=for-the-badge&logo=sparkles&logoColor=38BDF8" alt="HACK[CIS] UNI 2026" />
-    <img src="https://img.shields.io/badge/Privacidad-Ley_29733-0EA5E9?style=for-the-badge&logo=shield&logoColor=white" alt="Ley 29733" />
-  </p>
-
-  <p>
-    <a href="#-inicio-rápido">Inicio rápido</a> ·
-    <a href="#-stack-tecnológico">Stack</a> ·
-    <a href="#-estructura-del-repositorio">Estructura</a> ·
-    <a href="AGENTS.md">AGENTS.md</a> ·
-    <a href="app/frontend/DESIGN.md">DESIGN.md</a>
+    <a href="https://hack-cis-26ii-1.onrender.com/">Demo Web (Render)</a> ·
+    <a href="#arquitectura">Arquitectura</a> ·
+    <a href="#inicio-rápido-local">Inicio rápido</a> ·
+    <a href="#api-rest-schema_version-15">API v1</a> ·
+    <a href="CONTEXT.md">Glosario de dominio</a>
   </p>
 </div>
 
 ---
 
-## ✨ Qué resuelve Gosti
+Gosti convierte las señales operativas de cada **Unidad** (telemetría GPS) y el comportamiento histórico de cada **Contrato** (cuotas y pagos) en una cola priorizada de gestión preventiva anti-*ghosting* para el equipo de cobranzas.
 
-| Capacidad | Descripción |
+> [!IMPORTANT]
+> **Privacidad y cumplimiento (Ley N.° 29733):** Ningún dato real (`data/`, `outputs/`, `*.xlsx`, `*.parquet`) ni credencial (`.env`, `X-API-Key`, tokens) se versiona en Git. Las coordenadas (`lat`, `lng`, `address`) se descartan en ingesta, todos los endpoints de datos exigen autenticación Bearer (`401` sin login) y los datos alojados en almacenamiento cloud privado se eliminan al cierre de la hackathon.
+
+## Capacidades principales
+
+- **Predicción calibrada con validación temporal estricta:** `LGBMClassifier` validado en *rolling-origin* sobre 4 cortes maduros (`2026-09-20` a `2026-10-11`, sin censura ni fugas) reportando `Recall@20% Global`, `Recall@20% Nuevos Episodios` y *uplift* al sumar GPS.
+- **3 Carriles de Triage y 6 Arquetipos de Riesgo:**
+  - `TELEMETRIA_CONTROL`: `UNIDAD_BLOQUEADA` (prioridad máxima ante bloqueo activo) y `SILENCIO_GPS_RIESGO`.
+  - `SALUD_ACTIVO`: `ALERTA_EVENTO_CRITICO` (`Crash Detection`) y `CAIDA_SUBITA_ACTIVIDAD`.
+  - `ESTRES_FLUJO`: `ESTRES_LIQUIDEZ` y `RIESGO_INCUMPLIMIENTO`.
+- **Escudo Anti-Fricción unificado:** aparta de la cobranza dura a Contratos con `PREPAGADO_TOTAL` (`0.0` en el CSV oficial) y `SILENCIO_GPS_TECNICO` (`en_top_20: false`), y señala `PREPAGADO_PARCIAL_SEM45` (cubiertos en semana 45, evaluados en semana 46).
+- **Semáforo de Fricción Vial híbrido (`contacto_optimo`):** calcula la ventana histórica de baja operación (`08:00–19:00` Lima) combinando telemetría propia (`1–15 km/h`, `idle_duration`, frenado/aceleración brusca) con horarios punta de Lima (TomTom Traffic Index) parametrizados localmente, más día habitual de pago y selector `LLAMADA_PREVENTIVA` vs. `WHATSAPP_CORTO_1_DIGITO`.
+- **Explicabilidad y soporte al Gestor:** Top 3 factores SHAP traducidos a español (`motivos_negocio`), `resiliencia` condicional al par `(segmento_antiguedad, arquetipo_id)`, `guia_servicios_millennium` (`requiere_verificacion_crm: true`), `meta_rescate` y guiones WhatsApp copiables (`opciones_rescate`).
+- **Cambio de regla en vivo sin tocar código:** todos los umbrales, arquetipos, guiones y horarios punta se parametrizan en `config/reglas_cobranza.json`, con cálculo automático de `delta_cambio_regla`.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    A["Millennium Tracker API v1\n(X-API-Key, batch ~35 req/min)"] --> B["ingesta/fetch_gps.py\nUTC -> Lima, sin PII"]
+    C["Excel Cuotas y Pagos\n(corte 2026-11-01)"] --> D["ml/run_pipeline.py\nLightGBM + SHAP + Triage v1.5"]
+    B --> E["Azure Blob Storage (privado)\nraw/ (Parquets + log)"]
+    E --> D
+    D --> F["outputs/evaluacion_predicciones.csv\n(492 Contratos)"]
+    D --> G["Azure Blob Storage (privado)\nserving/ (2 JSON v1.5)"]
+    G --> H["app/backend (FastAPI)\nAzure App Service + caché disco/RAM"]
+    H --> I["app/frontend (React + Vite)\nRender Static Site"]
+```
+
+## Estructura del repositorio
+
+| Ruta | Descripción |
 | :--- | :--- |
-| **Priorización preventiva (Top 20%)** | Combina historial de pagos y telemetría GPS al corte para detectar contratos en riesgo antes de superar los 7 días de atraso. |
-| **Semáforo Anti-Ghosting & 3 Carriles** | Separa salud del activo, estrés de flujo y telemetría. Sugiere la franja histórica con menor fricción vial y el guion adecuado de contacto. |
-| **Escudo Anti-Fricción** | Protege cuotas prepagadas y fallas técnicas GPS al día para evitar contactos innecesarios que desgasten la relación con el conductor. |
-| **Privacidad por diseño** | Autenticación Bearer obligatoria (`/api/v1/*`), cero coordenadas o direcciones en listados y mapa histórico bajo demanda solo para la unidad seleccionada. |
+| `app/backend/` | API FastAPI (`schema_version: "1.5"`), auth Bearer, caché Azure Blob + respaldo en disco y SQLite/RAM para gestiones. |
+| `app/frontend/` | Consola web Gosti (React 18 + TypeScript + Vite) con Login, Agenda Priorizada, 3 Carriles, Escudo y Panel Uplift. |
+| `ingesta/` | Sincronización batch controlada desde Millennium Tracker API v1 (`fetch_gps.py`) con subida opcional a Azure Blob `raw/`. |
+| `ml/` | Pipeline completo Data & ML (`clean_excel`, `features_pagos`, `features_gps`, `train_validate`, `explain_and_triage`, `export_artifacts`, `validate_outputs`, `run_pipeline`). |
+| `config/` | Reglas de cobranza parametrizables (`reglas_cobranza.json`) con umbrales, arquetipos, guiones y referencia TomTom Lima. |
+| `mocks/` | Artefactos JSON sintéticos (`schema_version: "1.5"`) para desarrollo local y fallback seguro. |
+| `tests/` | Suite de pruebas `pytest` del pipeline ML, validador QA y backend FastAPI. |
+| `docs/` y `CONTEXT.md` | Especificación congelada v1.7, spec de migración Rol 2, ADRs (`docs/adr/`) y glosario de dominio. |
 
----
+## Inicio rápido (local)
 
-## 🛠️ Stack tecnológico
+### 1. Ingesta batch GPS (opcional si ya tienes los Parquet en `data/raw/`)
 
-<div align="center">
-
-**Frontend**  
-<img src="https://img.shields.io/badge/React_18-0F172A?style=flat-square&logo=react&logoColor=38BDF8" alt="React 18" />
-<img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-<img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-<img src="https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white" alt="Leaflet" />
-<img src="https://img.shields.io/badge/Lucide_Icons-0F172A?style=flat-square&logo=lucide&logoColor=38BDF8" alt="Lucide Icons" />
-
-**Backend & API**  
-<img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
-<img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
-<img src="https://img.shields.io/badge/Uvicorn-2563EB?style=flat-square&logo=gunicorn&logoColor=white" alt="Uvicorn" />
-<img src="https://img.shields.io/badge/Node.js_(Mock_API)-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
-
-**Data & ML**  
-<img src="https://img.shields.io/badge/LightGBM-02569B?style=flat-square&logo=python&logoColor=white" alt="LightGBM" />
-<img src="https://img.shields.io/badge/SHAP-0F172A?style=flat-square&logo=scikitlearn&logoColor=38BDF8" alt="SHAP" />
-<img src="https://img.shields.io/badge/Pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="Pytest" />
-
-</div>
-
----
-
-## 📁 Estructura del repositorio
-
-| Ruta | Propósito |
-| :--- | :--- |
-| [`app/frontend/`](app/frontend) | Aplicación web Gosti (React + TypeScript + Vite), `dev-mock-server.mjs` y [`DESIGN.md`](app/frontend/DESIGN.md) |
-| [`app/backend/`](app/backend) | Servicio FastAPI v1.7 (Auth Bearer + `/api/v1/*` sobre `data/serving/` o `mocks/`) |
-| [`ml/`](ml) | Pipeline batch Data & ML (limpieza Excel, features pagos/GPS, LightGBM, SHAP, triage) |
-| [`mocks/`](mocks) | Contratos JSON sintéticos para desarrollo y demo sin datos reales |
-| [`config/`](config) | Reglas de cobranza y guiones (`reglas_cobranza.json`) |
-| [`docs/`](docs) | Documentación técnica y arquitectura **v1.7** (fuente de verdad) |
-| [`scripts/`](scripts) | Descarga batch controlada desde Millennium Tracker API v1 |
-| [`tests/`](tests) | Pruebas unitarias y de pipeline ML (`pytest`) |
-| `data/` · `outputs/` | Datos locales, Parquet y salidas privadas (**ignorados en Git**) |
-| `api/` · `web/` · `explorer/` | Carpetas heredadas del esqueleto inicial `v0.1.0` |
-
----
-
-## 🚀 Inicio rápido
-
-> En Windows usar `npm.cmd` / `npx.cmd` si PowerShell restringe scripts `.ps1`.
-
-```powershell
-# Terminal 1 — Mock API local con Auth Bearer (puerto 8000)
-cd app\frontend
-node dev-mock-server.mjs
-
-# Terminal 2 — Frontend Gosti (puerto 5173, usuario dev: demo / demo)
-cd app\frontend
-npm.cmd install
-npm.cmd run dev
-```
-
-<details>
-<summary><strong>Verificación de build y pruebas</strong></summary>
-
-```powershell
-# TypeScript y build de producción
-cd app\frontend
-npx.cmd tsc --noEmit
-npm.cmd run build
-```
-
-</details>
-
----
-
-## 🔒 Privacidad (Ley N.° 29733) y guías operativas
-
-- Nunca subir `data/`, `outputs/`, `.env`, `*.xlsx`, `*.parquet` ni claves (`X_API_KEY`) al repositorio.
-- Cero llamadas en vivo a Millennium Tracker desde la web; el backend lee únicamente caché procesada.
-- Antes de usar datos reales en la nube (Render / Azure), confirmar por escrito con los organizadores los servicios autorizados.
-
-<details>
-<summary><strong>Descarga batch, esqueleto v0.1.0 y notas de despliegue (Render / Azure)</strong></summary>
-
-### Descargar datos del reto
-Límite compartido de 240 peticiones/min. El script pausa 0.6 s entre llamadas y reintenta con espera creciente (`429`/`5xx`).
 ```bash
-export X_API_KEY="tu_clave"
-export API_URL_BASE="https://URL-DEL-RETO"
-python scripts/descargar.py /RUTA salida.json   # guarda en data/salida.json
+pip install -r ingesta/requirements.txt
+
+# Piloto rápido de 5 unidades para validar API y formato:
+python ingesta/fetch_gps.py --limit 5
+
+# Descarga completa + respaldo en contenedor privado raw/ de Azure Storage:
+python ingesta/fetch_gps.py --upload-azure
 ```
 
-### Esqueleto inicial (`api/` + `web/`)
+### 2. Pipeline Data & ML y auditoría QA
+
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r api/requirements.txt
-cd api && uvicorn main:app --reload                 # http://localhost:8000/docs
+python ml/run_pipeline.py       # Detecta automáticamente GPS en data/raw/ (o corre Baseline Solo Pagos)
+python ml/validate_outputs.py   # Audita CSV (492 filas), 2 JSON v1.5, anti-NaN y cero PII
+pytest -q                       # Ejecuta la suite completa de pruebas
 ```
+
+> [!NOTE]
+> En modo `BASELINE_SOLO_PAGOS` sobre el Excel oficial al `2026-11-01`, el pipeline completa en ~9 s con `Recall@20% Global = 0.5904`, `Recall@20% Nuevos Episodios = 0.5846` y `ROC-AUC = 0.8737` (492 Contratos, 98 en Top 20%, 12 en Escudo Anti-Fricción).
+
+### 3. Backend FastAPI (`app/backend/`)
+
 ```bash
-cd web && python -m http.server 5500                # http://localhost:5500
+pip install -r requirements.txt
+# Configurar DEMO_USER, DEMO_PASSWORD y DEMO_SECRET_TOKEN en .env o entorno
+# Opcional: MILLENNIUM_DATA_DIR=data/serving (por defecto usa mocks/)
+uvicorn app.backend.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### Despliegue en Render / Azure
-- **Render:** **New → Blueprint** usando `render.yaml` (`cobranzas-api` + `cobranzas-web`). Configurar `X_API_KEY` y `ALLOWED_ORIGINS` en el panel (nunca en el repo).
-- **Azure:** Usar Azure para procesamiento con datos reales y almacenamiento privado si está autorizado (`uvicorn main:app --host 0.0.0.0 --port 8000`).
+### 4. Frontend Gosti (`app/frontend/`)
 
-</details>
+```bash
+cd app/frontend
+npm install
+npm run dev   # http://127.0.0.1:5173
+```
 
----
+> [!TIP]
+> Si quieres probar el frontend de forma aislada sin levantar FastAPI, ejecuta `node dev-mock-server.mjs` en otra terminal dentro de `app/frontend/` (usuario de desarrollo: `demo` / `demo`).
 
-<div align="center">
-  <sub>Hecho con 💙 por <strong>El Dorado y Asociados</strong> · HACK[CIS] UNI 2026</sub>
-</div>
+## API REST (`schema_version: "1.5"`)
+
+| Método y ruta | Auth | Propósito |
+| :--- | :---: | :--- |
+| `GET /api/v1/health` | Pública | Estado del servicio, `schema_version` y `data_mode` (`mock` \| `real`). |
+| `POST /api/v1/auth/login` | Pública | Autenticación contra `DEMO_USER` / `DEMO_PASSWORD`; devuelve token Bearer. |
+| `GET /api/v1/resumen` | Bearer | KPIs Top 20%, métricas *rolling-origin* (Global + Nuevos), Escudo, carriles y Hallazgo Bonus. |
+| `GET /api/v1/alertas` | Bearer | Lista de 492 Contratos con filtros (`solo_top20`, `carril`, `franja`, `canal`, `alerta_invisible`, `solo_protegidos`, `motivo_proteccion`, `q`). |
+| `GET /api/v1/contratos/{id_contrato}` | Bearer | Ficha Triage completa, `contacto_optimo`, `resiliencia`, `guia_servicios_millennium`, SHAP y guiones. |
+| `PATCH /api/v1/contratos/{id_contrato}/gestion` | Bearer | Registra estado de gestión humana (SQLite si se define `GESTIONES_DB_PATH` o RAM). |
+| `GET /api/v1/admin/status` | Bearer | Verifica presencia de insumos en contenedor privado `raw/` (solo booleanos). |
+| `POST /api/v1/admin/reload` | Bearer | Recarga `alertas_cobranza.json` y `resumen_modelo.json` en caliente sin reiniciar Azure. |
+
+## Despliegue Cloud (Azure + Render)
+
+- **Backend (Azure App Service — `millennium-api-hackcis`):** desplegado automáticamente en push a `main` vía `.github/workflows/main_millennium-api-hackcis.yml`.
+  - Comando de inicio: `python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8000`
+  - Variables de entorno requeridas: `MILLENNIUM_DATA_DIR=azure`, `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_BLOB_CONTAINER=serving`, `DEMO_USER`, `DEMO_PASSWORD`, `DEMO_SECRET_TOKEN`, `CORS_ORIGINS`, `GESTIONES_DB_PATH=/home/data/gestiones.db`.
+- **Frontend (Render Static Site):** alojado en [hack-cis-26ii-1.onrender.com](https://hack-cis-26ii-1.onrender.com/) apuntando al backend en Azure.
+
+## Documentación de referencia
+
+- [CONTEXT.md](CONTEXT.md) — Glosario de dominio del proyecto.
+- [docs/documento_t_cnico_y_operativo_v1_7_millennium.md](docs/documento_t_cnico_y_operativo_v1_7_millennium.md) — Documento técnico y operativo congelado v1.7.
+- [docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md](docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md) — Contratos de API y arquitectura v1.7.
+- [docs/spec_migracion_rol2_v1_5.md](docs/spec_migracion_rol2_v1_5.md) — Especificación del pipeline Data & ML (`schema_version: "1.5"`).
+- [docs/adr/0001-csv-granularidad-contrato-492.md](docs/adr/0001-csv-granularidad-contrato-492.md) y [docs/adr/0002-friccion-vial-hibrida-local-sin-google-maps.md](docs/adr/0002-friccion-vial-hibrida-local-sin-google-maps.md) — Decisiones de arquitectura registradas.

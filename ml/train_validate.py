@@ -63,6 +63,26 @@ def recall_at_top_k(y_true: np.ndarray, y_prob: np.ndarray, top_frac: float = 0.
     return float(captured / total_positives)
 
 
+def recall_at_top_k_new_episodes(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    is_new_episode_eligible: np.ndarray,
+    top_frac: float = 0.20,
+) -> tuple[float | None, int]:
+    """Proporción de Nuevos Episodios reales capturados dentro del Top `top_frac` global."""
+    y_true_arr = np.asarray(y_true, dtype=int)
+    y_prob_arr = np.asarray(y_prob, dtype=float)
+    eligible = np.asarray(is_new_episode_eligible, dtype=bool)
+    new_ep_true = (y_true_arr == 1) & eligible
+    total_new = int(new_ep_true.sum())
+    if total_new == 0:
+        return None, 0
+    k = max(1, math.ceil(len(y_true_arr) * top_frac))
+    order = np.argsort(-y_prob_arr, kind="mergesort")
+    captured = int(new_ep_true[order[:k]].sum())
+    return float(captured / total_new), total_new
+
+
 def make_lgbm_model(random_state: int = 42) -> lgb.LGBMClassifier:
     """LightGBM con regularización conservadora y manejo nativo de NaN."""
     return lgb.LGBMClassifier(
@@ -90,6 +110,7 @@ def _merge_gps_for_cutoff(
     ingesta_log: dict[str, Any] | None,
     cutoff: pd.Timestamp,
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> pd.DataFrame:
     """Une los features GPS del corte `cutoff` usando `codigo_unidad` como llave."""
     if tramos_df is None:
@@ -101,6 +122,7 @@ def _merge_gps_for_cutoff(
         cutoff_date=cutoff,
         unit_codes=pay_feats["codigo_unidad"].astype(str).tolist(),
         km_minimo_operativo=km_minimo_operativo,
+        parada_larga_horas=parada_larga_horas,
     )
     gps_cols = [c for c in gps_feats.columns if c != "fecha_corte"]
     return pay_feats.merge(gps_feats[gps_cols], on="codigo_unidad", how="left")
@@ -114,6 +136,7 @@ def build_panel_dataset(
     eventos_df: pd.DataFrame | None = None,
     ingesta_log: dict[str, Any] | None = None,
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> pd.DataFrame:
     """Construye el panel de entrenamiento/validación a través de cortes temporales maduros."""
     frames: list[pd.DataFrame] = []
@@ -126,6 +149,7 @@ def build_panel_dataset(
             ingesta_log=ingesta_log,
             cutoff=cutoff,
             km_minimo_operativo=km_minimo_operativo,
+            parada_larga_horas=parada_larga_horas,
         )
         y = compute_target(df_clean, cutoff, data_horizon_date=data_horizon_date)
         feats["target"] = feats["codigo_cliente"].map(y)
@@ -141,7 +165,7 @@ def _evaluate_rolling_origin(
     feature_cols: list[str],
     cutoffs: list[pd.Timestamp],
     top_frac: float = 0.20,
-) -> tuple[list[dict[str, Any]], float, float | None]:
+) -> tuple[list[dict[str, Any]], float, float | None, float | None]:
     """Evalúa un conjunto de features bajo validación temporal rolling-origin."""
     fold_results: list[dict[str, Any]] = []
     for val_cutoff in cutoffs[1:]:
@@ -156,7 +180,12 @@ def _evaluate_rolling_origin(
         probs = np.where(val_df["flag_todas_prepagadas"].to_numpy() == 1, 0.0, probs)
 
         y_val = val_df["target"].to_numpy()
+        atraso_ult = val_df["atraso_ultima_cuota_dias"].to_numpy(dtype=float)
+        eligible_new = np.isnan(atraso_ult) | (atraso_ult < 7.0)
         rec20 = recall_at_top_k(y_val, probs, top_frac=top_frac)
+        rec20_new, n_new_ep = recall_at_top_k_new_episodes(
+            y_val, probs, eligible_new, top_frac=top_frac
+        )
         auc = float(roc_auc_score(y_val, probs)) if len(np.unique(y_val)) > 1 else np.nan
 
         fold_results.append(
@@ -165,16 +194,25 @@ def _evaluate_rolling_origin(
                 "n_train": int(len(train_df)),
                 "n_val": int(len(val_df)),
                 "positivos_val": int(y_val.sum()),
+                "nuevos_episodios_val": int(n_new_ep),
                 "tasa_positivos_val": round(float(y_val.mean()), 4),
                 "recall_top20": round(rec20, 4),
+                "recall_top20_nuevos": round(rec20_new, 4) if rec20_new is not None else None,
                 "roc_auc": round(auc, 4) if not np.isnan(auc) else None,
             }
         )
 
     mean_recall = float(np.mean([f["recall_top20"] for f in fold_results])) if fold_results else 0.0
+    valid_new = [f["recall_top20_nuevos"] for f in fold_results if f["recall_top20_nuevos"] is not None]
+    mean_recall_new = float(np.mean(valid_new)) if valid_new else None
     valid_aucs = [f["roc_auc"] for f in fold_results if f["roc_auc"] is not None]
     mean_auc = float(np.mean(valid_aucs)) if valid_aucs else None
-    return fold_results, round(mean_recall, 4), (round(mean_auc, 4) if mean_auc is not None else None)
+    return (
+        fold_results,
+        round(mean_recall, 4),
+        (round(mean_recall_new, 4) if mean_recall_new is not None else None),
+        (round(mean_auc, 4) if mean_auc is not None else None),
+    )
 
 
 def _top_importances(model: lgb.LGBMClassifier, feature_cols: list[str], top_n: int = 10) -> list[dict[str, Any]]:
@@ -194,7 +232,7 @@ def run_rolling_origin_baseline(
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Evalúa el modelo Baseline (Solo Pagos) mediante validación temporal rolling-origin."""
     panel = build_panel_dataset(df_clean, cutoffs=cutoffs)
-    folds, mean_recall, mean_auc = _evaluate_rolling_origin(
+    folds, mean_recall, mean_recall_new, mean_auc = _evaluate_rolling_origin(
         panel, feature_cols=feature_cols, cutoffs=cutoffs, top_frac=top_frac
     )
     summary = {
@@ -202,6 +240,7 @@ def run_rolling_origin_baseline(
         "fecha_corte": FINAL_CUTOFF.strftime("%Y-%m-%d"),
         "folds": folds,
         "recall_top20_solo_pagos": mean_recall,
+        "recall_top20_nuevos_solo_pagos": mean_recall_new,
         "roc_auc_solo_pagos": mean_auc,
         "n_cortes_entrenamiento": len(cutoffs),
         "n_filas_panel": int(len(panel)),
@@ -250,6 +289,7 @@ def train_and_score_full_pipeline(
     final_cutoff: pd.Timestamp = FINAL_CUTOFF,
     top_frac: float = 0.20,
     km_minimo_operativo: float = 5.0,
+    parada_larga_horas: float = 48.0,
 ) -> tuple[pd.DataFrame, lgb.LGBMClassifier, list[str], dict[str, Any]]:
     """Entrena Baseline Solo Pagos y, si hay GPS, entrena Pagos + GPS y calcula el uplift."""
     if tramos_df is None:
@@ -269,12 +309,13 @@ def train_and_score_full_pipeline(
         eventos_df=eventos_df,
         ingesta_log=ingesta_log,
         km_minimo_operativo=km_minimo_operativo,
+        parada_larga_horas=parada_larga_horas,
     )
 
-    base_folds, base_recall, base_auc = _evaluate_rolling_origin(
+    base_folds, base_recall, base_recall_new, base_auc = _evaluate_rolling_origin(
         panel, feature_cols=BASELINE_FEATURES, cutoffs=cutoffs, top_frac=top_frac
     )
-    gps_folds, gps_recall, gps_auc = _evaluate_rolling_origin(
+    gps_folds, gps_recall, gps_recall_new, gps_auc = _evaluate_rolling_origin(
         panel, feature_cols=FULL_FEATURES, cutoffs=cutoffs, top_frac=top_frac
     )
 
@@ -285,6 +326,8 @@ def train_and_score_full_pipeline(
                 **bf,
                 "recall_top20_solo_pagos": bf["recall_top20"],
                 "recall_top20_pagos_y_gps": gf["recall_top20"],
+                "recall_top20_nuevos_solo_pagos": bf["recall_top20_nuevos"],
+                "recall_top20_nuevos_pagos_y_gps": gf["recall_top20_nuevos"],
                 "roc_auc_pagos_y_gps": gf["roc_auc"],
             }
         )
@@ -305,6 +348,7 @@ def train_and_score_full_pipeline(
         ingesta_log=ingesta_log,
         cutoff=final_cutoff,
         km_minimo_operativo=km_minimo_operativo,
+        parada_larga_horas=parada_larga_horas,
     )
 
     probs = full_model.predict_proba(score_df[FULL_FEATURES])[:, 1]
@@ -312,15 +356,24 @@ def train_and_score_full_pipeline(
     score_df["probabilidad"] = np.round(np.clip(probs, 0.0, 1.0), 6)
 
     uplift_pp = round((gps_recall - base_recall) * 100.0, 2)
+    uplift_new_pp = (
+        round((gps_recall_new - base_recall_new) * 100.0, 2)
+        if (gps_recall_new is not None and base_recall_new is not None)
+        else None
+    )
     summary = {
         "modo_modelo": "PAGOS_Y_GPS",
         "fecha_corte": final_cutoff.strftime("%Y-%m-%d"),
         "folds": merged_folds,
         "recall_top20_solo_pagos": base_recall,
+        "recall_top20_nuevos_solo_pagos": base_recall_new,
         "roc_auc_solo_pagos": base_auc,
         "recall_top20_pagos_y_gps": gps_recall,
+        "recall_top20_nuevos_pagos_y_gps": gps_recall_new,
         "roc_auc_pagos_y_gps": gps_auc,
         "uplift_puntos_porcentuales": uplift_pp,
+        "uplift_global_pp": uplift_pp,
+        "uplift_nuevos_episodios_pp": uplift_new_pp,
         "n_cortes_entrenamiento": len(cutoffs),
         "n_filas_panel": int(len(panel)),
         "top_features_solo_pagos": _top_importances(base_model, BASELINE_FEATURES),

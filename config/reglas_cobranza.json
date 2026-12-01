@@ -1,21 +1,184 @@
 {
-  "schema_version": "1.2",
+  "schema_version": "1.5",
+  "regla_negocio_activa": "R1_BASE",
   "umbrales": {
     "top_riesgo_frac": 0.20,
     "riesgo_alto_prob": 0.65,
     "riesgo_medio_prob": 0.35,
     "km_minimo_operativo_diario": 5.0,
-    "caida_km_alerta_pct": -30.0,
+    "caida_km_alerta_pct": -40.0,
     "parada_larga_horas": 48.0,
     "bateria_baja_volt": 11.8,
     "offline_tecnico_horas": 24.0,
     "factor_recuperacion_meta_rescate": 0.85,
-    "max_atraso_al_dia_dias": 0.0
+    "max_atraso_al_dia_dias": 0.0,
+    "umbral_movimiento_llamada_pct": 20.0,
+    "min_dias_cobertura_ventana": 2,
+    "dias_cobertura_alta_ventana": 5
+  },
+  "referencia_trafico_lima": {
+    "fuente": "TomTom Traffic Index — Lima",
+    "bloques_hora_punta": [
+      "08:00-11:00",
+      "17:00-19:00"
+    ],
+    "velocidad_congestion_min_kmh": 1.0,
+    "velocidad_congestion_max_kmh": 15.0
+  },
+  "arquetipos": {
+    "UNIDAD_BLOQUEADA": {
+      "carril_triage": "TELEMETRIA_CONTROL",
+      "etiqueta": "Unidad con bloqueo remoto activo",
+      "tono_gestion": "Seguimiento de regularización / desbloqueo",
+      "opciones_rescate": [
+        {
+          "id": "REGULARIZACION_DESBLOQUEO",
+          "etiqueta": "Coordinar regularización y validación de desbloqueo",
+          "guion_whatsapp": "Hola, registramos que tu unidad {codigo_unidad} presenta bloqueo activo. Escríbenos para revisar los pasos de regularización y reactivación. Responde 1: Quiero regularizar hoy, 2: Ya realicé un pago, 3: Solicitar llamada."
+        }
+      ]
+    },
+    "SILENCIO_GPS_RIESGO": {
+      "carril_triage": "TELEMETRIA_CONTROL",
+      "etiqueta": "Desconexión o alerta de telemetría con riesgo de pago",
+      "tono_gestion": "Verificación técnica prioritaria",
+      "opciones_rescate": [
+        {
+          "id": "VERIFICACION_TECNICA_GPS",
+          "etiqueta": "Coordinar revisión técnica del rastreador GPS",
+          "guion_whatsapp": "Hola, detectamos una desconexión o alerta de telemetría en tu unidad {codigo_unidad}. Necesitamos coordinar una revisión técnica hoy para mantener tu cobertura activa. Responde 1: Todo bien con el vehículo, 2: Coordinar revisión técnica, 3: Hablar con soporte."
+        }
+      ]
+    },
+    "ALERTA_EVENTO_CRITICO": {
+      "carril_triage": "SALUD_ACTIVO",
+      "etiqueta": "Alerta crítica de posible siniestro (Crash Detection)",
+      "tono_gestion": "Verificación prioritaria de siniestro",
+      "opciones_rescate": [
+        {
+          "id": "PROTOCOLO_SINIESTRO",
+          "etiqueta": "Verificar estado del conductor y protocolo de siniestro",
+          "guion_whatsapp": "Hola, registramos una alerta de impacto en tu unidad {codigo_unidad}. Esperamos que te encuentres bien. ¿Tuviste algún incidente? Responde 1: Todo bien, 2: Necesito apoyo por siniestro/taller, 3: Llamarme ahora."
+        }
+      ]
+    },
+    "CAIDA_SUBITA_ACTIVIDAD": {
+      "carril_triage": "SALUD_ACTIVO",
+      "etiqueta": "Caída súbita de actividad operativa",
+      "tono_gestion": "Preventivo / Soporte",
+      "opciones_rescate": [
+        {
+          "id": "SOPORTE_OPERATIVO_PREVENTIVO",
+          "etiqueta": "Contacto de soporte operativo (verificar taller / batería)",
+          "guion_whatsapp": "Hola, notamos que tu unidad {codigo_unidad} registró menos movimiento esta semana o una alerta técnica. ¿Tuviste algún inconveniente con el vehículo? Responde 1: Todo bien, 2: Necesito orientación de soporte/taller, 3: Ver opciones para mi cuota."
+        }
+      ]
+    },
+    "ESTRES_LIQUIDEZ": {
+      "carril_triage": "ESTRES_FLUJO",
+      "etiqueta": "Estrés de liquidez con operación activa",
+      "tono_gestion": "Reestructuración temprana",
+      "opciones_rescate": [
+        {
+          "id": "ACUERDO_FRACCIONADO_TEMPRANO",
+          "etiqueta": "Ofrecer acuerdo fraccionado preventivo antes de los 7 días",
+          "guion_whatsapp": "Hola, vemos que vienes operando con normalidad en tu unidad {codigo_unidad} y queremos acompañarte con tu próxima cuota. Si te ayuda organizar un acuerdo fraccionado a tiempo, responde 1: Me interesa acuerdo, 2: Pagaré en mi fecha habitual, 3: Prefiero llamada."
+        }
+      ]
+    },
+    "RIESGO_INCUMPLIMIENTO": {
+      "carril_triage": "ESTRES_FLUJO",
+      "etiqueta": "Riesgo sostenido de incumplimiento",
+      "tono_gestion": "Gestión intensiva con válvula anti-ghosting",
+      "opciones_rescate": [
+        {
+          "id": "PLAN_RECUPERACION_FORMAL",
+          "etiqueta": "Plan de recuperación con supervisor o evaluación de salida ordenada",
+          "guion_whatsapp": "Hola, te escribimos por tu contrato {codigo_cliente} (unidad {codigo_unidad}). Queremos encontrar una salida viable contigo antes de que se acumule más atraso. Responde 1: Coordinar plan de pago, 2: Tengo un inconveniente operativo, 3: Evaluar opciones con supervisor."
+        }
+      ]
+    }
   },
   "guiones_whatsapp": {
-    "TELEMETRIA_RIESGO": "Hola, detectamos una desconexión o alerta de telemetría en tu unidad {codigo_unidad}. Necesitamos verificar el estado del vehículo hoy mismo para mantener tu cobertura activa.",
+    "TELEMETRIA_CONTROL": "Hola, detectamos una desconexión o bloqueo en tu unidad {codigo_unidad}. Necesitamos verificar el estado del vehículo hoy mismo para mantener tu cobertura activa.",
     "SALUD_ACTIVO": "Hola, notamos una baja actividad o alerta mecánica/batería en tu unidad {codigo_unidad}. ¿Tuviste algún inconveniente técnico? Podemos coordinar apoyo para que vuelvas a operar.",
     "ESTRES_FLUJO": "Hola, te escribimos de Millennium para acompañarte con tu próxima cuota. Si necesitas ajustar tu cronograma o activar un acuerdo de pago antes del vencimiento, podemos ayudarte hoy."
+  },
+  "guion_whatsapp_corto_1_digito": "Hola, Millennium te escribe por tu unidad {codigo_unidad} (sin interrumpir tu turno). Responde con un número cuando te detengas:\n1: Todo bien / 2: Vehículo en taller / 3: Solicitar acuerdo",
+  "ofertas_resiliencia": {
+    "VETERANO_53_PLUS": "Acuerdo fraccionado exprés + revisión preventiva (alto patrimonio invertido)",
+    "CONSOLIDADO_13_52": "Reprogramación preventiva + Meta de Rescate",
+    "NUEVO_1_12": "Acompañamiento temprano y recordatorio de cuota semanal"
+  },
+  "ofertas_resiliencia_por_arquetipo": {
+    "VETERANO_53_PLUS": {
+      "CAIDA_SUBITA_ACTIVIDAD": "Acuerdo fraccionado exprés + revisión preventiva (alto patrimonio invertido)",
+      "ALERTA_EVENTO_CRITICO": "Acompañamiento de siniestro y verificación de congelamiento de beneficios",
+      "ESTRES_LIQUIDEZ": "Acuerdo fraccionado exprés + validación de beneficios de flujo",
+      "RIESGO_INCUMPLIMIENTO": "Plan de recuperación con supervisor o evaluación de salida ordenada (Devolución Voluntaria)",
+      "SILENCIO_GPS_RIESGO": "Verificación técnica prioritaria del rastreador + plan de regularización",
+      "UNIDAD_BLOQUEADA": "Plan de regularización formal para desbloqueo o evaluación de salida ordenada"
+    },
+    "CONSOLIDADO_13_52": {
+      "CAIDA_SUBITA_ACTIVIDAD": "Soporte operativo preventivo + Meta de Rescate",
+      "ALERTA_EVENTO_CRITICO": "Protocolo de siniestro y soporte de taller",
+      "ESTRES_LIQUIDEZ": "Reprogramación preventiva temprana + Meta de Rescate",
+      "RIESGO_INCUMPLIMIENTO": "Compromiso de pago supervisado o evaluación de salida ordenada",
+      "SILENCIO_GPS_RIESGO": "Revisión técnica GPS obligatoria + seguimiento de cuota",
+      "UNIDAD_BLOQUEADA": "Regularización de saldo vencido para desbloqueo"
+    },
+    "NUEVO_1_12": {
+      "CAIDA_SUBITA_ACTIVIDAD": "Acompañamiento operativo inicial y verificación de asistencia vial/taller",
+      "ALERTA_EVENTO_CRITICO": "Protocolo de siniestro y orientación inmediata al conductor",
+      "ESTRES_LIQUIDEZ": "Acompañamiento temprano, recordatorio de cuota y acuerdo ordenado",
+      "RIESGO_INCUMPLIMIENTO": "Revisión intensiva de viabilidad del contrato y compromiso formal",
+      "SILENCIO_GPS_RIESGO": "Verificación técnica de instalación GPS y seguimiento temprano",
+      "UNIDAD_BLOQUEADA": "Gestión de regularización prioritaria para reactivación de unidad"
+    }
+  },
+  "guia_servicios_por_arquetipo": {
+    "ALERTA_EVENTO_CRITICO": {
+      "servicios_a_verificar_en_crm": [
+        "Verificar en CRM si el siniestro ya fue reportado bajo el Protocolo de Siniestros",
+        "Verificar en CRM elegibilidad para congelamiento de beneficios durante reparación en taller"
+      ],
+      "palanca_anti_ghosting": "Priorizar el bienestar del conductor y acompañar el reporte de siniestro antes de mencionar cuotas."
+    },
+    "CAIDA_SUBITA_ACTIVIDAD": {
+      "servicios_a_verificar_en_crm": [
+        "Verificar en CRM si el contrato aplica a Asistencia Vial 365 (paso de corriente / soporte vial)",
+        "Verificar disponibilidad de cita en Taller Mecánico / App Lizzo o Asistencia Médica 24h si reporta imprevisto personal"
+      ],
+      "palanca_anti_ghosting": "Iniciar en tono de soporte operativo y validar elegibilidad en CRM antes de hablar de cuota."
+    },
+    "ESTRES_LIQUIDEZ": {
+      "servicios_a_verificar_en_crm": [
+        "Verificar en CRM elegibilidad para acuerdo fraccionado temprano",
+        "Verificar en CRM beneficios de flujo vigentes (Financiamiento de multas, descuentos GNV y protección de nivel Lizzo+)"
+      ],
+      "palanca_anti_ghosting": "Ofrecer ordenamiento temprano de cuota sin tono punitivo para sostener la operación activa."
+    },
+    "RIESGO_INCUMPLIMIENTO": {
+      "servicios_a_verificar_en_crm": [
+        "Verificar en CRM historial de compromisos previos y elegibilidad para Plan de recuperación formal",
+        "Verificar en contrato/CRM condiciones vigentes de Devolución Voluntaria sin saldo remanente si el caso es inviable"
+      ],
+      "palanca_anti_ghosting": "Comunicar opciones reales de recuperación o salida ordenada para reducir el incentivo al ghosting."
+    },
+    "SILENCIO_GPS_RIESGO": {
+      "servicios_a_verificar_en_crm": [
+        "Verificar en CRM citas recientes de soporte técnico o cambio de batería del rastreador",
+        "Validar protocolo de verificación técnica prioritaria antes de escalar a riesgo"
+      ],
+      "palanca_anti_ghosting": "Enmarcar el primer contacto como verificación técnica de cobertura y seguridad del vehículo."
+    },
+    "UNIDAD_BLOQUEADA": {
+      "servicios_a_verificar_en_crm": [
+        "Verificar en CRM motivo exacto del bloqueo activo y requisitos de regularización para desbloqueo",
+        "Confirmar si existen pagos pendientes de conciliación antes de contactar"
+      ],
+      "palanca_anti_ghosting": "Dar una ruta clara y concreta de desbloqueo sin mezclar con guiones de soporte de taller."
+    }
   },
   "opciones_rescate": [
     "Meta de recuperación operativa (kilometraje diario objetivo)",

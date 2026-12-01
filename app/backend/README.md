@@ -1,16 +1,22 @@
 # Backend de Gosti (`app/backend/`)
 
-Carpeta reservada para el servicio **FastAPI** de producción/demo cloud según la especificación congelada **v1.7** (`schema_version: "1.5"`).
+Servicio **FastAPI** de producción/demo cloud según la especificación congelada **v1.7** (`schema_version: "1.5"`).
 
-- **Fuentes de verdad:**
-  - `docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md`
-  - `docs/documento_t_cnico_y_operativo_v1_7_millennium.md`
-- **Endpoints requeridos (`/api/v1`):**
-  - `GET /api/v1/health` (público, sin datos sensibles)
-  - `POST /api/v1/auth/login` (público, valida `DEMO_USER` y `DEMO_PASSWORD` desde env vars)
-  - `GET /api/v1/resumen` (Bearer requerido)
-  - `GET /api/v1/alertas` (Bearer requerido; filtros `solo_top20`, `carril`, `franja`, `canal`, `alerta_invisible`, `solo_protegidos`, `motivo_proteccion`, `q`)
-  - `GET /api/v1/contratos/{id_contrato}` (Bearer requerido; soporta `incluir_trayecto=true` y `dias=7|14` opcionales)
-  - `PATCH /api/v1/contratos/{id_contrato}/gestion` (Bearer requerido; registro en memoria para demo)
-- **Origen de datos:** `MILLENNIUM_DATA_DIR` (`mocks/` en pruebas o `data/serving/` en nube privada, nunca consultando `millenniumtracker.com` en vivo).
-- **Nota:** mientras no exista `app/backend/main.py`, el frontend puede probarse contra `app/frontend/dev-mock-server.mjs`. No eliminar `api/` heredado sin coordinar con los workflows de despliegue existentes.
+## Características
+- **Autenticación Bearer obligatoria** (`POST /api/v1/auth/login` con `hmac.compare_digest` y `401` en todos los endpoints de datos sin token).
+- **Lectura ultra rápida en RAM con índice O(1)** por `id_contrato`, ordenamiento precalculado, compresión **GZip** y cabeceras de seguridad (`Cache-Control: no-store`).
+- **Origen de datos dual:** local (`MILLENNIUM_DATA_DIR=mocks` o `data/serving`) o **Azure Blob Storage privado** (`MILLENNIUM_DATA_DIR=azure` + `AZURE_STORAGE_CONNECTION_STRING` + `AZURE_BLOB_CONTAINER=serving`).
+- **Recarga en caliente autenticada:** `POST /api/v1/admin/reload` actualiza los JSON desde Azure Blob o disco sin reiniciar App Service.
+- **Persistencia híbrida de gestiones (`PATCH /api/v1/contratos/{id_contrato}/gestion`):** SQLite si se define `GESTIONES_DB_PATH` (ej. `/home/data/gestiones.db` en Azure) o memoria RAM como fallback automático.
+
+## Arranque local
+```bash
+pip install -r requirements.txt
+# Define DEMO_USER, DEMO_PASSWORD y DEMO_SECRET_TOKEN en tu entorno
+uvicorn app.backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+## Comando de inicio en Azure App Service
+```bash
+python -m uvicorn app.backend.main:app --host 0.0.0.0 --port 8000
+```
