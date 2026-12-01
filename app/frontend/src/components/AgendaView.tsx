@@ -252,7 +252,9 @@ export function AgendaView({
                 <span>Por gestionar</span>
               </span>
               <span className="triage-chip-count">
-                {resumen?.contratos_top_20 ?? "—"}
+                {resumen?.contratos_top_20 != null
+                  ? `${resumen.contratos_top_20} contratos`
+                  : "—"}
               </span>
             </button>
 
@@ -272,7 +274,10 @@ export function AgendaView({
                 <Bookmark size={14} style={{ flexShrink: 0 }} />
                 <span>Para luego</span>
               </span>
-              <span className="triage-chip-count">{savedForLater.length}</span>
+              <span className="triage-chip-count">
+                {savedForLater.length}{" "}
+                {savedForLater.length === 1 ? "contrato" : "contratos"}
+              </span>
             </button>
 
             <button
@@ -296,7 +301,7 @@ export function AgendaView({
                 <span>Protegidos</span>
               </span>
               <span className="triage-chip-count">
-                {totalProtegidos ?? "—"}
+                {totalProtegidos != null ? `${totalProtegidos} contratos` : "—"}
               </span>
             </button>
           </div>

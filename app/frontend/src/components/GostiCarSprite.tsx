@@ -6,58 +6,49 @@ interface GostiCarSpriteProps {
 
 export const GostiCarSprite = forwardRef<SVGSVGElement, GostiCarSpriteProps>(
   ({ className }, ref) => (
-    <svg ref={ref} className={className} aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 67 33" shapeRendering="crispEdges">
+    <svg ref={ref} className={className} aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-14 -2 78 35" shapeRendering="crispEdges">
+      {/* Líneas de viento al avanzar */}
+      <g className="car-wind-lines">
+        <rect className="car-wind-1" x="2" y="4" width="7" height="1" fill="#38BDF8" fillOpacity="0.45"/>
+        <rect className="car-wind-2" x="45" y="1" width="5" height="1" fill="#BAE6FD" fillOpacity="0.4"/>
+      </g>
+
+      {/* Humo pixel-art saliendo del escape trasero */}
+      <g className="car-exhaust">
+        <g className="car-smoke-puff car-smoke-1">
+          <rect x="-4" y="23" width="3" height="2" fill="#CBD5E1" fillOpacity="0.8"/>
+          <rect x="-3" y="22" width="2" height="1" fill="#BAE6FD" fillOpacity="0.65"/>
+        </g>
+        <g className="car-smoke-puff car-smoke-2">
+          <rect x="-5" y="22" width="4" height="2" fill="#94A3B8" fillOpacity="0.72"/>
+          <rect x="-4" y="21" width="2" height="2" fill="#E2E8F0" fillOpacity="0.65"/>
+        </g>
+        <g className="car-smoke-puff car-smoke-3">
+          <rect x="-4" y="23" width="3" height="3" fill="#CBD5E1" fillOpacity="0.7"/>
+          <rect x="-3" y="24" width="1" height="1" fill="#7DD3FC" fillOpacity="0.6"/>
+        </g>
+      </g>
+
       <g id="car-back">
-        <rect x="8" y="6" width="6" height="1" fill="#070D18"/>
-        <rect x="7" y="7" width="1" height="1" fill="#070D18"/>
-        <rect x="8" y="7" width="5" height="1" fill="#94A3B8"/>
-        <rect x="13" y="7" width="1" height="1" fill="#070D18"/>
-        <rect x="6" y="8" width="1" height="1" fill="#070D18"/>
-        <rect x="7" y="8" width="1" height="1" fill="#94A3B8"/>
-        <rect x="8" y="8" width="5" height="1" fill="#475569"/>
-        <rect x="13" y="8" width="1" height="1" fill="#070D18"/>
-        <rect x="5" y="9" width="1" height="1" fill="#070D18"/>
-        <rect x="6" y="9" width="1" height="1" fill="#94A3B8"/>
-        <rect x="7" y="9" width="5" height="1" fill="#475569"/>
-        <rect x="12" y="9" width="1" height="1" fill="#070D18"/>
-        <rect x="4" y="10" width="1" height="1" fill="#070D18"/>
-        <rect x="5" y="10" width="1" height="1" fill="#94A3B8"/>
-        <rect x="6" y="10" width="5" height="1" fill="#475569"/>
-        <rect x="11" y="10" width="1" height="1" fill="#070D18"/>
         <rect x="14" y="10" width="9" height="1" fill="#070D18"/>
-        <rect x="3" y="11" width="1" height="1" fill="#070D18"/>
-        <rect x="4" y="11" width="1" height="1" fill="#94A3B8"/>
-        <rect x="5" y="11" width="5" height="1" fill="#475569"/>
-        <rect x="10" y="11" width="1" height="1" fill="#070D18"/>
         <rect x="13" y="11" width="1" height="1" fill="#070D18"/>
         <rect x="14" y="11" width="9" height="1" fill="#1E293B"/>
         <rect x="23" y="11" width="1" height="1" fill="#070D18"/>
-        <rect x="2" y="12" width="1" height="1" fill="#070D18"/>
-        <rect x="3" y="12" width="1" height="1" fill="#94A3B8"/>
-        <rect x="4" y="12" width="5" height="1" fill="#475569"/>
-        <rect x="9" y="12" width="1" height="1" fill="#070D18"/>
         <rect x="12" y="12" width="1" height="1" fill="#070D18"/>
         <rect x="13" y="12" width="1" height="1" fill="#1E293B"/>
         <rect x="14" y="12" width="9" height="1" fill="#334155"/>
         <rect x="23" y="12" width="1" height="1" fill="#1E293B"/>
         <rect x="24" y="12" width="1" height="1" fill="#070D18"/>
-        <rect x="2" y="13" width="1" height="1" fill="#070D18"/>
-        <rect x="3" y="13" width="5" height="1" fill="#475569"/>
-        <rect x="8" y="13" width="1" height="1" fill="#070D18"/>
         <rect x="11" y="13" width="1" height="1" fill="#070D18"/>
         <rect x="12" y="13" width="1" height="1" fill="#1E293B"/>
         <rect x="13" y="13" width="11" height="1" fill="#334155"/>
         <rect x="24" y="13" width="1" height="1" fill="#1E293B"/>
         <rect x="25" y="13" width="1" height="1" fill="#070D18"/>
-        <rect x="2" y="14" width="1" height="1" fill="#070D18"/>
-        <rect x="3" y="14" width="4" height="1" fill="#475569"/>
-        <rect x="7" y="14" width="1" height="1" fill="#070D18"/>
         <rect x="10" y="14" width="1" height="1" fill="#070D18"/>
         <rect x="11" y="14" width="1" height="1" fill="#1E293B"/>
         <rect x="12" y="14" width="13" height="1" fill="#334155"/>
         <rect x="25" y="14" width="1" height="1" fill="#1E293B"/>
         <rect x="26" y="14" width="1" height="1" fill="#070D18"/>
-        <rect x="3" y="15" width="3" height="1" fill="#070D18"/>
         <rect x="9" y="15" width="1" height="1" fill="#070D18"/>
         <rect x="10" y="15" width="1" height="1" fill="#1E293B"/>
         <rect x="11" y="15" width="15" height="1" fill="#334155"/>
@@ -69,6 +60,7 @@ export const GostiCarSprite = forwardRef<SVGSVGElement, GostiCarSpriteProps>(
         <rect x="27" y="16" width="1" height="1" fill="#1E293B"/>
         <rect x="28" y="16" width="1" height="1" fill="#070D18"/>
       </g>
+      <g className="car-driver">
       <g id="gosti" transform="translate(20, 0.5) scale(0.0342)">
         <rect x="221" y="0" width="107" height="29" fill="#1751D9"/>
         <rect x="192" y="29" width="57" height="31" fill="#1751D9"/>
@@ -126,6 +118,7 @@ export const GostiCarSprite = forwardRef<SVGSVGElement, GostiCarSpriteProps>(
         <rect x="221" y="532" width="57" height="24" fill="#1751D9"/>
         <rect x="278" y="532" width="58" height="24" fill="#4191FE"/>
         <rect x="249" y="556" width="68" height="23" fill="#1751D9"/>
+      </g>
       </g>
       <g id="car-front">
         <rect x="39" y="4" width="3" height="1" fill="#070D18"/>
@@ -472,6 +465,17 @@ export const GostiCarSprite = forwardRef<SVGSVGElement, GostiCarSpriteProps>(
         <rect x="47" y="30" width="1" height="1" fill="#334155"/>
         <rect x="43" y="27" width="1" height="1" fill="#334155"/>
         <rect x="51" y="27" width="1" height="1" fill="#334155"/>
+      </g>
+
+      {/* Tubo de escape metálico + luz trasera reactiva al frenado */}
+      <g id="car-tail-details">
+        <rect x="0" y="25" width="2" height="1" fill="#94A3B8"/>
+        <rect x="-1" y="26" width="3" height="1" fill="#475569"/>
+        <rect x="1" y="19" width="1" height="2" fill="#991B1B"/>
+        <g className="car-brake-light">
+          <rect x="1" y="19" width="2" height="2" fill="#EF4444"/>
+          <rect x="0" y="19" width="1" height="2" fill="#FCA5A5" fillOpacity="0.85"/>
+        </g>
       </g>
     </svg>
   )

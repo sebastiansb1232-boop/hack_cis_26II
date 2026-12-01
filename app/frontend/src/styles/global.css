@@ -819,13 +819,14 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background-color: #F1F5F9;
   color: var(--text-primary);
   font-size: 11.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -1121,9 +1122,12 @@ button {
     padding: 12px;
   }
 
-  .kpi-row-3,
-  .triage-strip {
+  .kpi-row-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .triage-strip {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .form-row-2 {
@@ -1422,8 +1426,8 @@ button {
 }
 
 .gosti-companion-right {
-  right: 64px;
-  transform: translate(140px, -50%) scale(0.85);
+  right: 126px;
+  transform: translate(160px, -50%) scale(0.85);
 }
 
 .gosti-companion-right.is-active {
@@ -1500,7 +1504,14 @@ button {
   line-height: 1.65;
 }
 
+.landing-privacy-section {
+  min-height: 62vh;
+}
+
 .landing-privacy-card {
+  max-width: 740px;
+  width: 100%;
+  margin: 0 auto;
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 58, 138, 0.32) 100%);
   border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: var(--radius-lg);
@@ -1515,6 +1526,46 @@ button {
   font-size: 15.5px !important;
   color: #CBD5E1 !important;
   line-height: 1.7 !important;
+}
+
+.landing-closing {
+  max-width: 920px;
+  min-height: calc(100vh - 148px);
+  min-height: calc(100dvh - 148px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px var(--landing-px);
+}
+
+.landing-closing-title {
+  margin: 0;
+  font-size: clamp(32px, 4.8vw, 54px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+  color: #FFFFFF;
+}
+
+.landing-title-accent {
+  background: linear-gradient(135deg, #38BDF8 0%, #60A5FA 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.landing-closing-sub {
+  margin: 16px 0 0;
+  max-width: 560px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #CBD5E1;
+}
+
+.landing-closing-actions {
+  margin-top: 26px;
 }
 
 /* Lazy reveal desde los costados */
@@ -1638,8 +1689,8 @@ button {
 
 .landing-footer-walker {
   display: block;
-  width: 134px;
-  height: 66px;
+  width: 156px;
+  height: 70px;
   object-fit: contain;
   image-rendering: pixelated;
   animation: gostiFlip 26s step-end infinite;
@@ -1647,6 +1698,40 @@ button {
 
 .landing-footer-walker #wheel-spin-b {
   animation: gostiWheelSpin 26s steps(1, end) infinite;
+}
+
+.landing-footer-walker .car-driver {
+  animation: carDriverBob 0.44s ease-in-out infinite;
+}
+
+.landing-footer-walker .car-smoke-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: carSmokePuff 1.05s ease-out infinite;
+}
+
+.landing-footer-walker .car-smoke-2 {
+  animation-delay: 0.35s;
+}
+
+.landing-footer-walker .car-smoke-3 {
+  animation-delay: 0.7s;
+}
+
+.landing-footer-walker .car-brake-light {
+  animation: carBrakeGlow 26s linear infinite;
+}
+
+.landing-footer-walker .car-wind-lines {
+  animation: carWindCruising 26s linear infinite;
+}
+
+.landing-footer-walker .car-wind-1 {
+  animation: carWindGlide 0.46s linear infinite;
+}
+
+.landing-footer-walker .car-wind-2 {
+  animation: carWindGlide 0.46s linear infinite 0.23s;
 }
 
 .gosti-thought-bubble {
@@ -1669,30 +1754,107 @@ button {
     transform: translateY(0px);
   }
   18% {
-    left: 44%;
+    left: 42%;
     transform: translateY(0px);
   }
   20%,
   34% {
-    left: 44%;
+    left: 42%;
     transform: translateY(0px);
   }
   50% {
-    left: calc(100% - var(--landing-px) - 134px);
+    left: calc(100% - var(--landing-px) - 156px);
     transform: translateY(0px);
   }
   68% {
-    left: 56%;
+    left: 54%;
     transform: translateY(0px);
   }
   70%,
   82% {
-    left: 56%;
+    left: 54%;
     transform: translateY(0px);
   }
   100% {
     left: var(--landing-px);
     transform: translateY(0px);
+  }
+}
+
+@keyframes carDriverBob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.2px);
+  }
+}
+
+@keyframes carSmokePuff {
+  0% {
+    opacity: 0;
+    transform: translate(2px, 1px) scale(0.45);
+  }
+  18% {
+    opacity: 0.92;
+    transform: translate(-1px, 0px) scale(0.8);
+  }
+  65% {
+    opacity: 0.55;
+    transform: translate(-7px, -4px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-12px, -8px) scale(1.3);
+  }
+}
+
+@keyframes carBrakeGlow {
+  0%,
+  15%,
+  36%,
+  65%,
+  84%,
+  100% {
+    opacity: 0.12;
+  }
+  17%,
+  34%,
+  67%,
+  82% {
+    opacity: 1;
+  }
+}
+
+@keyframes carWindCruising {
+  0%,
+  17%,
+  35%,
+  67%,
+  83%,
+  100% {
+    opacity: 1;
+  }
+  19%,
+  34%,
+  69%,
+  82% {
+    opacity: 0;
+  }
+}
+
+@keyframes carWindGlide {
+  0% {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-10px);
   }
 }
 
@@ -1749,6 +1911,12 @@ button {
   .landing-footer-walker-wrap,
   .landing-footer-walker,
   .landing-footer-walker #wheel-spin-b,
+  .landing-footer-walker .car-driver,
+  .landing-footer-walker .car-smoke-puff,
+  .landing-footer-walker .car-brake-light,
+  .landing-footer-walker .car-wind-lines,
+  .landing-footer-walker .car-wind-1,
+  .landing-footer-walker .car-wind-2,
   .gosti-thought-bubble {
     animation: none;
   }
@@ -1868,6 +2036,11 @@ button {
 
   .landing-privacy-card {
     padding: 22px 18px;
+  }
+
+  .landing-closing {
+    min-height: 62vh;
+    padding: 36px var(--landing-px);
   }
 
   .landing-footer {

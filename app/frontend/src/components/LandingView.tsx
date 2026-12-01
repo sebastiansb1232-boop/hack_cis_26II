@@ -16,12 +16,17 @@ interface LandingViewProps {
   onEnterLogin: () => void;
 }
 
-type LandingSectionId = "inicio" | "como-funciona" | "privacidad";
+type LandingSectionId = "inicio" | "como-funciona" | "privacidad" | "cierre";
 
-const SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
+const NAV_SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
   { id: "inicio", label: "Inicio" },
   { id: "como-funciona", label: "Cómo funciona" },
   { id: "privacidad", label: "Privacidad" },
+];
+
+const SCROLLSPY_SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
+  ...NAV_SECTIONS,
+  { id: "cierre", label: "Cierre" },
 ];
 
 export function LandingView({ onEnterLogin }: LandingViewProps) {
@@ -30,7 +35,8 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const heroImgRef = useRef<HTMLImageElement | null>(null);
-  const companionImgRef = useRef<HTMLImageElement | null>(null);
+  const companionLeftRef = useRef<HTMLImageElement | null>(null);
+  const companionRightRef = useRef<HTMLImageElement | null>(null);
   const footerImgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
@@ -50,7 +56,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         activeSection === "inicio"
           ? heroImgRef.current
           : activeSection === "como-funciona"
-          ? companionImgRef.current
+          ? companionLeftRef.current
+          : activeSection === "privacidad"
+          ? companionRightRef.current
           : footerImgRef.current;
 
       if (backdrop) {
@@ -75,13 +83,13 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         window.innerHeight + window.scrollY >=
         document.documentElement.scrollHeight - 36;
       if (atBottom) {
-        setActiveSection("privacidad");
+        setActiveSection("cierre");
         return;
       }
 
       const threshold = window.innerHeight * 0.42;
       let current: LandingSectionId = "inicio";
-      for (const sec of SECTIONS) {
+      for (const sec of SCROLLSPY_SECTIONS) {
         const el = document.getElementById(sec.id);
         if (el && el.getBoundingClientRect().top <= threshold) {
           current = sec.id;
@@ -146,7 +154,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </a>
 
         <nav className="landing-links" aria-label="Navegación de inicio">
-          {SECTIONS.map((sec) => (
+          {NAV_SECTIONS.map((sec) => (
             <a
               key={sec.id}
               href={`#${sec.id}`}
@@ -175,7 +183,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       {/* Scrollspy lateral derecho estilo Kandace */}
       <aside className="landing-scrollspy" aria-label="Indicador de sección">
-        {SECTIONS.map((sec) => {
+        {SCROLLSPY_SECTIONS.map((sec) => {
           const isActive = activeSection === sec.id;
           return (
             <button
@@ -244,7 +252,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </main>
 
-      {/* Gosti acompañante únicamente en #como-funciona (en #privacidad aparece el Gosti del footer) */}
+      {/* Gosti acompañante alternado ("viene y va"): izquierda en #como-funciona, derecha en #privacidad */}
       <div
         className={`gosti-companion gosti-companion-left ${
           activeSection === "como-funciona" ? "is-active" : ""
@@ -252,11 +260,27 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         aria-hidden="true"
       >
         <img
-          ref={companionImgRef}
+          ref={companionLeftRef}
           src="/gosti-hero.png"
           alt=""
           className="gosti-companion-img"
         />
+      </div>
+
+      <div
+        className={`gosti-companion gosti-companion-right ${
+          activeSection === "privacidad" ? "is-active" : ""
+        }`}
+        aria-hidden="true"
+      >
+        <div style={{ transform: "scaleX(-1)" }}>
+          <img
+            ref={companionRightRef}
+            src="/gosti-hero.png"
+            alt=""
+            className="gosti-companion-img"
+          />
+        </div>
       </div>
 
       <section
@@ -320,7 +344,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       <section
         id="privacidad"
-        className={`landing-section landing-section-full landing-focus-block ${
+        className={`landing-section landing-section-full landing-privacy-section landing-focus-block ${
           activeSection === "privacidad" ? "is-focused" : "is-dimmed"
         }`}
       >
@@ -344,10 +368,51 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </section>
 
-      {/* Gosti pixel art en el footer: solo visible cuando #privacidad está en foco (1 Gosti a la vez) */}
+      <section
+        id="cierre"
+        className={`landing-section landing-closing landing-focus-block ${
+          activeSection === "cierre" ? "is-focused" : "is-dimmed"
+        }`}
+      >
+        <h2
+          data-reveal-id="closing"
+          className={`landing-closing-title reveal-card reveal-up ${
+            revealed["closing"] ? "is-visible" : ""
+          }`}
+        >
+          <span>Anticipa el riesgo.</span>
+          <br />
+          <span className="landing-title-accent">Acompaña a tiempo.</span>
+        </h2>
+        <p
+          data-reveal-id="closing-sub"
+          className={`landing-closing-sub reveal-card reveal-up ${
+            revealed["closing-sub"] ? "is-visible" : ""
+          }`}
+        >
+          Priorización preventiva y contacto humano para cuidar cada unidad y cada cuota.
+        </p>
+        <div
+          data-reveal-id="closing-cta"
+          className={`landing-closing-actions reveal-card reveal-up ${
+            revealed["closing-cta"] ? "is-visible" : ""
+          }`}
+        >
+          <button
+            type="button"
+            className="landing-btn-primary landing-btn-lg"
+            onClick={onEnterLogin}
+          >
+            <span>Ingresar a Gosti</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      </section>
+
+      {/* Gosti en su carrito sobre el footer: solo visible cuando #cierre está en foco (1 Gosti a la vez) */}
       <div
         className={`landing-footer-track ${
-          activeSection === "privacidad" ? "is-active" : ""
+          activeSection === "cierre" ? "is-active" : ""
         }`}
         aria-hidden="true"
       >

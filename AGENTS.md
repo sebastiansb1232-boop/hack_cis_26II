@@ -68,3 +68,25 @@ npm.cmd run build
 ```
 
 Credenciales locales por defecto de `dev-mock-server.mjs` (solo desarrollo local, configurables por `DEMO_USER` / `DEMO_PASSWORD`): `demo` / `demo`.
+
+### Variables de entorno: modo Mock vs. Datos reales (no está hardcodeado)
+
+Ni el frontend ni el backend hardcodean el modo `mock`. El backend (`app/backend/config.py`, `load_settings()`) resuelve la fuente de datos automáticamente según las variables de entorno presentes (y el frontend lee `data_mode` dinámicamente desde `GET /api/v1/health`):
+
+1. **Producción en Azure Blob Storage (`data_mode="real"`):**
+   - `MILLENNIUM_DATA_SOURCE=azure_blob` (o `MILLENNIUM_DATA_DIR=azure_blob`)
+   - `AZURE_STORAGE_CONNECTION_STRING=<cadena-de-conexion>`
+   - `AZURE_BLOB_CONTAINER=serving` (opcional, por defecto `"serving"`)
+   - `AZURE_RAW_CONTAINER=raw` (opcional, por defecto `"raw"`)
+   - `SERVING_CACHE_DIR` (opcional, carpeta local de caché para artefactos descargados)
+2. **Datos reales en disco local (`data_mode="real"`):**
+   - `MILLENNIUM_DATA_DIR=data/serving` (o la ruta donde el pipeline ML generó `alertas_cobranza.json`, `resumen_modelo.json` y `trayectos_horarios.parquet`).
+   - Todo directorio distinto de `mocks` activa `data_mode="real"`.
+3. **Fallback de desarrollo (`data_mode="mock"`):**
+   - Solo se activa cuando ni `MILLENNIUM_DATA_SOURCE` ni `MILLENNIUM_DATA_DIR` están definidos, leyendo `mocks/`.
+
+Variables adicionales de seguridad y despliegue en `app/backend/config.py`:
+- `DEMO_USER`, `DEMO_PASSWORD`, `DEMO_SECRET_TOKEN` (credenciales y firma Bearer; no se hardcodean en el código).
+- `ADMIN_TOKEN` (token opcional para endpoints administrativos).
+- `CORS_ORIGINS` (o `ALLOWED_ORIGINS`, lista separada por comas).
+- `GESTIONES_DB_PATH` (ruta SQLite para persistir gestiones registradas vía `PATCH /api/v1/contratos/{id}/gestion`).
