@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, auth } from "./api/client";
 import { AgendaView, type AgendaFiltersState } from "./components/AgendaView";
 import { AyudaView } from "./components/AyudaView";
@@ -63,8 +63,52 @@ function loadInitialProfile(): OperatorProfile {
 export function App() {
   const [token, setToken] = useState<string | null>(() => auth.getToken());
   const [showLogin, setShowLogin] = useState(false);
+  const [viewTransition, setViewTransition] = useState<"idle" | "to-login" | "to-landing">("idle");
+  const transitionTimerRef = useRef<number | null>(null);
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
   const [section, setSection] = useState<NavSection>("agenda");
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+    };
+  }, []);
+
+  function transitionToLogin() {
+    if (viewTransition !== "idle") return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      setShowLogin(true);
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    setViewTransition("to-login");
+    transitionTimerRef.current = window.setTimeout(() => {
+      setShowLogin(true);
+      setViewTransition("idle");
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 240);
+  }
+
+  function transitionToLanding() {
+    if (viewTransition !== "idle") return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      setSessionMessage(null);
+      setShowLogin(false);
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    setViewTransition("to-landing");
+    transitionTimerRef.current = window.setTimeout(() => {
+      setSessionMessage(null);
+      setShowLogin(false);
+      setViewTransition("idle");
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 210);
+  }
 
   // Header & health
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -381,23 +425,39 @@ export function App() {
 
   if (!token) {
     if (!showLogin && !sessionMessage) {
-      return <LandingView onEnterLogin={() => setShowLogin(true)} />;
+      return (
+        <div className="auth-stage">
+          <div
+            className={`view-landing-enter ${
+              viewTransition === "to-login" ? "view-landing-exit" : ""
+            }`}
+          >
+            <LandingView onEnterLogin={transitionToLogin} />
+          </div>
+        </div>
+      );
     }
     return (
-      <LoginView
-        onSuccess={handleLoginSuccess}
-        onBack={() => {
-          setSessionMessage(null);
-          setShowLogin(false);
-        }}
-        sessionMessage={sessionMessage}
-      />
+      <div className="auth-stage">
+        <div
+          className={`view-login-enter ${
+            viewTransition === "to-landing" ? "view-login-exit" : ""
+          }`}
+        >
+          <LoginView
+            onSuccess={handleLoginSuccess}
+            onBack={transitionToLanding}
+            sessionMessage={sessionMessage}
+          />
+        </div>
+      </div>
     );
   }
 
   const fechaCorte = resumen?.fecha_corte_inferencia ?? "2026-11-01";
 
   return (
+    <div className="view-console-enter">
     <Layout
       activeSection={section}
       onNavigate={setSection}
@@ -505,6 +565,7 @@ export function App() {
         />
       )}
     </Layout>
+    </div>
   );
 }
 

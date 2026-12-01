@@ -134,6 +134,88 @@ button {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
+/* Transiciones suaves SPA entre Landing, Login y Consola */
+.auth-stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: #060B14;
+}
+
+.view-landing-enter {
+  animation: viewFadeIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.view-landing-exit {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+}
+
+.view-landing-exit .landing-hero,
+.view-landing-exit .landing-section,
+.view-landing-exit .landing-nav {
+  transform: translateY(-10px);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.view-login-enter {
+  animation: viewFadeIn 0.32s ease-out both;
+}
+
+.view-login-enter .login-card {
+  animation: loginCardEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.view-login-exit {
+  opacity: 0;
+  transition: opacity 0.21s ease;
+  pointer-events: none;
+}
+
+.view-login-exit .login-card {
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  transition: opacity 0.21s ease, transform 0.21s ease;
+}
+
+.view-console-enter {
+  animation: viewFadeIn 0.28s ease-out both;
+}
+
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loginCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-landing-enter,
+  .view-login-enter,
+  .view-login-enter .login-card,
+  .view-console-enter {
+    animation: none;
+  }
+  .view-landing-exit,
+  .view-login-exit,
+  .view-login-exit .login-card {
+    transition: none;
+  }
+}
+
 /* Login */
 .login-page {
   min-height: 100vh;
