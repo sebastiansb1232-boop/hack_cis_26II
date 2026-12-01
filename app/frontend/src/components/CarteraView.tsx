@@ -5,6 +5,7 @@ import {
   PROTECCION_META,
   formatPercent,
 } from "../utils/formatters";
+import { InfoTooltip } from "./InfoTooltip";
 
 interface CarteraViewProps {
   allAlertas: AlertaContrato[];
@@ -89,17 +90,19 @@ export function CarteraView({
 
   return (
     <section aria-label="Cartera de contratos y tres carriles">
-      <div className="page-header">
-        <div>
+      <div className="page-header" style={{ alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <h1 className="page-title">Cartera de contratos</h1>
-          <p className="page-subtitle">
-            Organización preventiva en tres carriles de gestión y un Escudo Anti-Fricción para evitar cobranza innecesaria.
-          </p>
+          <InfoTooltip
+            align="left"
+            title="Estructura de cartera"
+            text="Organización preventiva en tres carriles de gestión y Escudo Anti-Fricción para evitar cobranza innecesaria."
+          />
         </div>
       </div>
 
-      {/* Tres Carriles con acento semántico y barra proporcional */}
-      <div className="lanes-grid" style={{ marginBottom: 22 }}>
+      {/* Tres Carriles limpios con descripciones en popover (i) */}
+      <div className="lanes-grid" style={{ marginBottom: 20 }}>
         {LANE_ORDER.map((laneKey) => {
           const meta = CARRIL_META[laneKey];
           const styleMeta = LANE_STYLE[laneKey];
@@ -135,11 +138,16 @@ export function CarteraView({
                     fontWeight: 700,
                     display: "flex",
                     alignItems: "center",
-                    gap: 8,
+                    gap: 6,
                   }}
                 >
                   <span className={`lane-dot ${styleMeta.dotClass}`} aria-hidden="true" />
                   <span>{meta.titulo}</span>
+                  <InfoTooltip
+                    align="left"
+                    title={meta.titulo}
+                    text={meta.descripcion}
+                  />
                 </h2>
                 <span className="badge badge-neutral tabular-nums" style={{ flexShrink: 0 }}>
                   {count === null
@@ -162,17 +170,6 @@ export function CarteraView({
                 />
               </div>
 
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: 13,
-                  color: "var(--text-secondary)",
-                  minHeight: 58,
-                }}
-              >
-                {meta.descripcion}
-              </p>
-
               <div
                 style={{
                   display: "flex",
@@ -185,23 +182,22 @@ export function CarteraView({
                   <div
                     key={arq.id}
                     style={{
-                      padding: 10,
+                      padding: "10px 12px",
                       borderRadius: "var(--radius-sm)",
                       backgroundColor: "#F8FAFC",
                       border: "1px solid var(--gosti-border)",
-                      flex: 1,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
                     }}
                   >
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>{arq.titulo}</div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text-secondary)",
-                        marginTop: 2,
-                      }}
-                    >
-                      {arq.detalle}
-                    </div>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{arq.titulo}</span>
+                    <InfoTooltip
+                      align="right"
+                      title={arq.titulo}
+                      text={arq.detalle}
+                    />
                   </div>
                 ))}
               </div>
@@ -230,28 +226,23 @@ export function CarteraView({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "flex-start",
+            alignItems: "center",
             gap: 16,
             marginBottom: 14,
+            flexWrap: "wrap",
           }}
         >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <Shield size={18} color="#059669" />
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
-                Escudo Anti-Fricción
-              </h2>
-              <span className="badge badge-success">Protección operativa</span>
-            </div>
-            <p
-              style={{
-                margin: "4px 0 0",
-                fontSize: 13,
-                color: "var(--text-secondary)",
-              }}
-            >
-              No es una cuarta categoría de riesgo: agrupa contratos protegidos de cobranza agresiva por pagos adelantados o falla técnica GPS al día.
-            </p>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Shield size={18} color="#059669" />
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
+              Escudo Anti-Fricción
+            </h2>
+            <span className="badge badge-success">Protección operativa</span>
+            <InfoTooltip
+              align="left"
+              title="Escudo Anti-Fricción"
+              text="Agrupa contratos protegidos de cobranza agresiva por pagos adelantados o falla técnica GPS al día."
+            />
           </div>
 
           <button
@@ -279,32 +270,27 @@ export function CarteraView({
               <div
                 key={motivo}
                 style={{
-                  padding: 12,
+                  padding: "11px 12px",
                   borderRadius: "var(--radius-sm)",
                   backgroundColor: "var(--gosti-sky-bg)",
                   border: "1px solid #BFDBFE",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 8,
-                    marginBottom: 4,
-                  }}
-                >
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 5, minWidth: 0 }}>
                   <strong style={{ fontSize: 13 }}>{info.titulo}</strong>
-                  <span className="badge badge-blue tabular-nums">
-                    {total === null ? "Sin dato" : `${total} contratos`}
-                  </span>
+                  <InfoTooltip
+                    align="left"
+                    title={info.titulo}
+                    text={`${info.alcance} Acción: ${info.accion}`}
+                  />
                 </div>
-                <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--text-primary)" }}>
-                  {info.alcance}
-                </p>
-                <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)" }}>
-                  <strong>Acción:</strong> {info.accion}
-                </p>
+                <span className="badge badge-blue tabular-nums" style={{ flexShrink: 0 }}>
+                  {total === null ? "Sin dato" : `${total}`}
+                </span>
               </div>
             );
           })}
@@ -346,7 +332,7 @@ export function CarteraView({
                           ? "Cubre solo semana 45 (semana 46 sigue activa)"
                           : p.motivo_proteccion === "PREPAGADO_TOTAL"
                           ? "Cubre ambas cuotas (2–15 nov)"
-                          : "Al día en pagos · derivar a soporte técnico GPS"}
+                          : "Al día en pagos · soporte técnico GPS"}
                       </td>
                       <td className="tabular-nums" style={{ fontWeight: 600 }}>
                         {formatPercent(p.probabilidad_atraso, 0, "Sin dato")}

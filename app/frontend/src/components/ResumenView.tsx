@@ -1,6 +1,7 @@
-import { AlertCircle, Award, Loader2, Shield, Sparkles } from "lucide-react";
+import { AlertCircle, Award, Loader2, Shield } from "lucide-react";
 import type { ResumenModelo } from "../types/api";
 import { CARRIL_META, formatMetricRatio } from "../utils/formatters";
+import { InfoTooltip } from "./InfoTooltip";
 
 interface ResumenViewProps {
   resumen: ResumenModelo | null;
@@ -54,9 +55,9 @@ function ValidationMetricBar({
   return (
     <div className="bar-row">
       <div className="bar-row-head">
-        <div>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
           <strong style={{ fontSize: 13 }}>{label}</strong>
-          <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{description}</div>
+          <InfoTooltip align="left" title={label} text={description} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           <span className="tabular-nums" style={{ fontWeight: 700, color: "var(--gosti-blue)" }}>
@@ -190,12 +191,13 @@ export function ResumenView({
   return (
     <section aria-label="Resumen de cartera">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <h1 className="page-title">Resumen de cartera</h1>
-          <p className="page-subtitle">
-            Cobertura preventiva, segmentación operativa y evidencia temporal al corte{" "}
-            <strong>{resumen.fecha_corte_inferencia}</strong>.
-          </p>
+          <InfoTooltip
+            align="left"
+            title="Vista ejecutiva"
+            text={`Cobertura preventiva, segmentación operativa y validación temporal al corte ${resumen.fecha_corte_inferencia}.`}
+          />
         </div>
         <span className="badge badge-neutral">
           Modo: {resumen.modo_pipeline} · Regla {resumen.regla_negocio_activa}
@@ -364,9 +366,16 @@ export function ResumenView({
                 <span>{resumen.hallazgo_bonus?.titulo ?? "Paradoja de antigüedad y fragmentación"}</span>
               </h2>
             </div>
-            <span className="badge badge-danger tabular-nums" style={{ flexShrink: 0 }}>
-              Riesgo 2.5x
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+              <span className="badge badge-danger tabular-nums">Riesgo 2.5x</span>
+              {resumen.hallazgo_bonus?.descripcion && (
+                <InfoTooltip
+                  align="right"
+                  title="Detalle del hallazgo"
+                  text={resumen.hallazgo_bonus.descripcion}
+                />
+              )}
+            </div>
           </div>
 
           <div
@@ -375,6 +384,7 @@ export function ResumenView({
               borderRadius: "var(--radius-sm)",
               backgroundColor: "#F8FAFC",
               border: "1px solid var(--gosti-border)",
+              marginTop: "auto",
             }}
           >
             <svg
@@ -429,12 +439,6 @@ export function ResumenView({
               </text>
             </svg>
           </div>
-
-          {resumen.hallazgo_bonus?.descripcion && (
-            <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.45 }}>
-              {resumen.hallazgo_bonus.descripcion}
-            </p>
-          )}
         </div>
       </div>
 
@@ -462,11 +466,13 @@ export function ResumenView({
           </div>
 
           {gpsPendiente && (
-            <div className="alert-banner info" style={{ padding: "8px 11px" }}>
-              <Sparkles size={15} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span style={{ fontSize: 12 }}>
-                <strong>Pagos + GPS: Pendiente de ingesta GPS</strong> (no equivale a cero). Las barras muestran el desempeño base verificado de Solo Pagos.
-              </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span className="badge badge-blue">Pagos + GPS: Pendiente de ingesta GPS</span>
+              <InfoTooltip
+                align="left"
+                title="Cruce Pagos + GPS"
+                text="Métricas combinadas de telemetría aún no procesadas en validación temporal (no equivalen a cero)."
+              />
             </div>
           )}
 

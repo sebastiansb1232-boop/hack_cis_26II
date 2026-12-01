@@ -915,6 +915,90 @@ button {
   align-items: start;
 }
 
+/* Tooltips informativos (i) en hover/focus */
+.info-tip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.info-tip-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.info-tip-btn:hover,
+.info-tip-btn:focus-visible {
+  color: var(--gosti-blue);
+  background-color: var(--gosti-sky-bg);
+  outline: none;
+}
+
+.info-tip-card {
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 260px;
+  max-width: min(260px, 74vw);
+  padding: 9px 11px;
+  border-radius: 8px;
+  background-color: #0F172A;
+  color: #E2E8F0;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.26);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+}
+
+.info-tip-center {
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+}
+
+.info-tip-left {
+  left: 0;
+  transform: translateY(4px);
+}
+
+.info-tip-right {
+  right: 0;
+  transform: translateY(4px);
+}
+
+.info-tip-wrap:hover .info-tip-card,
+.info-tip-wrap:focus-within .info-tip-card {
+  opacity: 1;
+  visibility: visible;
+}
+
+.info-tip-wrap:hover .info-tip-center,
+.info-tip-wrap:focus-within .info-tip-center {
+  transform: translateX(-50%) translateY(0);
+}
+
+.info-tip-wrap:hover .info-tip-left,
+.info-tip-wrap:focus-within .info-tip-left,
+.info-tip-wrap:hover .info-tip-right,
+.info-tip-wrap:focus-within .info-tip-right {
+  transform: translateY(0);
+}
+
 @media (max-width: 960px) {
   .app-shell {
     grid-template-columns: minmax(0, 1fr);

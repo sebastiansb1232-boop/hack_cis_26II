@@ -38,6 +38,7 @@ import {
   formatSignedPercent,
 } from "../utils/formatters";
 import { HistoricalRouteMap } from "./HistoricalRouteMap";
+import { InfoTooltip } from "./InfoTooltip";
 
 type RailTab = "gestionar" | "actividad" | "crm";
 
@@ -523,10 +524,16 @@ export function ClientActionRail({
               </div>
 
               {detalle.guia_servicios_millennium?.palanca_anti_ghosting && (
-                <div className="alert-banner info" style={{ padding: "8px 10px" }}>
-                  <Info size={15} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div style={{ fontSize: 12 }}>
-                    <strong>Enfoque de contacto efectivo (evitar fatiga de cobranza):</strong>{" "}
+                <div className="alert-banner info" style={{ padding: "8px 10px", alignItems: "center" }}>
+                  <div style={{ fontSize: 12, flex: 1 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <strong>Enfoque:</strong>
+                      <InfoTooltip
+                        align="left"
+                        title="Enfoque de contacto efectivo"
+                        text="Recomendación para mejorar el contacto efectivo y evitar fatiga de cobranza."
+                      />
+                    </span>{" "}
                     {detalle.guia_servicios_millennium.palanca_anti_ghosting}
                   </div>
                 </div>
@@ -570,17 +577,19 @@ export function ClientActionRail({
               style={{
                 display: "flex",
                 justifyContent: "space-between",
-                alignItems: "baseline",
+                alignItems: "center",
                 gap: 8,
-                marginBottom: 6,
+                marginBottom: 8,
               }}
             >
               <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>
                 Registrar gestión
               </h3>
-              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                Registro de sesión
-              </span>
+              <InfoTooltip
+                align="right"
+                title="Registro de sesión"
+                text="Se guarda en la sesión activa del servidor. El cierre definitivo de acuerdos se consolida en el CRM interno."
+              />
             </div>
 
             {successMsg && (
@@ -724,11 +733,13 @@ export function ClientActionRail({
               <div>
                 <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
                   <History size={15} color="var(--gosti-blue)" />
-                  Recorrido histórico
+                  <span>Recorrido histórico</span>
+                  <InfoTooltip
+                    align="left"
+                    title={`Trayecto al ${fechaCorte}`}
+                    text="Consulta bajo demanda para la unidad seleccionada, sin direcciones ni coordenadas textuales."
+                  />
                 </h3>
-                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  Trayecto al {fechaCorte}
-                </div>
               </div>
 
               <select
@@ -852,14 +863,16 @@ export function ClientActionRail({
           {/* Columna derecha: Pulso operativo + Semáforo Anti-Ghosting */}
           <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-            <div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
                 <Activity size={15} color="var(--gosti-blue)" />
-                Pulso operativo (7d vs 30d)
+                <span>Pulso operativo (7d vs 30d)</span>
               </h3>
-              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                Comparativa histórica de kilometraje y actividad
-              </div>
+              <InfoTooltip
+                align="right"
+                title="Pulso operativo"
+                text="Comparativa histórica de kilometraje diario y actividad operativa al corte."
+              />
             </div>
 
             {km7 !== null && km30 !== null ? (
