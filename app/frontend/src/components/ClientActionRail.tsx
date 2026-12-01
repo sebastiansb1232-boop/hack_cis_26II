@@ -126,9 +126,21 @@ export function ClientActionRail({
     );
   }
 
+  const canalLabel =
+    detalle.contacto_optimo?.canal_sugerido === "NO_CONTACTAR_COBRANZA"
+      ? "No contactar por cobranza"
+      : detalle.contacto_optimo?.canal_sugerido === "LLAMADA_PREVENTIVA"
+      ? `Llamar · ${detalle.contacto_optimo?.franja_horaria ?? "Franja sugerida"}`
+      : `WhatsApp · ${
+          detalle.contacto_optimo?.franja_horaria &&
+          detalle.contacto_optimo.franja_horaria !== "SIN_VENTANA_CONFIABLE"
+            ? detalle.contacto_optimo.franja_horaria
+            : "Horario flexible"
+        }`;
+
   return (
     <aside className="action-rail" aria-label={`Acciones para ${detalle.id_contrato}`}>
-      {/* Tarjeta azul Gosti protagonista */}
+      {/* Nivel 1: Qué hacer ahora */}
       <div className="gosti-hero-card">
         <div
           style={{
@@ -136,14 +148,14 @@ export function ClientActionRail({
             justifyContent: "space-between",
             alignItems: "flex-start",
             gap: 8,
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         >
           <div>
-            <div style={{ fontSize: 11.5, color: "#BFDBFE", fontWeight: 600 }}>
-              CONTRATO SELECCIONADO
+            <div style={{ fontSize: 11, color: "#BFDBFE", fontWeight: 600 }}>
+              ACCIÓN RECOMENDADA
             </div>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>{detalle.id_contrato}</div>
+            <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2 }}>{canalLabel}</div>
           </div>
           <span
             className="badge"
@@ -153,36 +165,17 @@ export function ClientActionRail({
               borderColor: "rgba(255,255,255,0.3)",
             }}
           >
-            {detalle.codigo_unidad}
+            {detalle.id_contrato} · {detalle.codigo_unidad}
           </span>
         </div>
 
-        <div className="kv-grid">
-          <div className="kv-item">
-            <span className="kv-label">Próxima cuota</span>
-            <span className="kv-value">
-              {detalle.numero_cuota_proxima !== null
-                ? `Cuota ${detalle.numero_cuota_proxima}`
-                : "Sin dato"}
-            </span>
-          </div>
-          <div className="kv-item">
-            <span className="kv-label">Antigüedad</span>
-            <span className="kv-value">{detalle.tramo_antiguedad}</span>
-          </div>
-          <div className="kv-item">
-            <span className="kv-label">Carril</span>
-            <span className="kv-value">{formatCarril(detalle.carril_triage)}</span>
-          </div>
-          <div className="kv-item">
-            <span className="kv-label">Situación</span>
-            <span className="kv-value">
-              {formatArquetipo(detalle.arquetipo_id, detalle.arquetipo_etiqueta)}
-            </span>
-          </div>
-        </div>
+        {detalle.motivos_negocio?.[0] && (
+          <p style={{ margin: "0 0 10px", fontSize: 13, color: "#EFF6FF", lineHeight: 1.45 }}>
+            {detalle.motivos_negocio[0]}
+          </p>
+        )}
 
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <span
             className="badge"
             style={{
@@ -190,7 +183,16 @@ export function ClientActionRail({
               color: "#FFFFFF",
             }}
           >
-            Gestión: {formatEstadoGestion(detalle.gestion_humana?.estado)}
+            {formatCarril(detalle.carril_triage)}
+          </span>
+          <span
+            className="badge"
+            style={{
+              backgroundColor: "rgba(255,255,255,0.16)",
+              color: "#FFFFFF",
+            }}
+          >
+            {formatEstadoGestion(detalle.gestion_humana?.estado)}
           </span>
           {detalle.bloqueo_activo && (
             <span className="badge badge-danger">
@@ -199,7 +201,7 @@ export function ClientActionRail({
           )}
           {detalle.protegido && (
             <span className="badge badge-success">
-              <Shield size={11} /> Escudo activo
+              <Shield size={11} /> Protegido
             </span>
           )}
         </div>
@@ -221,70 +223,93 @@ export function ClientActionRail({
         </div>
       )}
 
-      {/* Qué está pasando y por qué */}
-      <div className="card" style={{ padding: 14 }}>
-        <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 700 }}>
-          Qué está pasando y por qué
-        </h3>
-        {detalle.motivos_negocio?.length > 0 && (
-          <ul className="motivos-list" style={{ fontSize: 12.5, marginBottom: 10 }}>
-            {detalle.motivos_negocio.slice(0, 3).map((m, idx) => (
-              <li key={idx}>{m}</li>
-            ))}
-          </ul>
-        )}
-        {detalle.pulso_operativo?.eventos_salud_7d?.length > 0 && (
-          <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 8 }}>
-            <div className="kv-label" style={{ marginBottom: 4 }}>
-              Eventos traducidos (7d)
-            </div>
-            <ul className="motivos-list" style={{ fontSize: 12 }}>
-              {detalle.pulso_operativo.eventos_salud_7d.map((ev, i) => (
-                <li key={i}>{formatEventoHumano(ev)}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* Guía de gestión + CRM + Guion WhatsApp */}
-      <div className="card" style={{ padding: 14 }}>
-        <div
+      {/* Nivel 2: Contexto y Guía CRM colapsable para no saturar */}
+      <details className="card" style={{ padding: 14 }}>
+        <summary
           style={{
+            cursor: "pointer",
+            fontWeight: 700,
+            fontSize: 13.5,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 6,
-            flexWrap: "wrap",
-            marginBottom: 8,
           }}
         >
-          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <ClipboardCheck size={15} color="var(--gosti-blue)" />
-            Guía y verificación CRM
-          </h3>
-          <span className="badge badge-warn" style={{ fontSize: 11 }}>
-            Verificar elegibilidad en CRM interno
+            Contexto y verificación CRM
           </span>
-        </div>
+          <span className="badge badge-warn" style={{ fontSize: 11 }}>
+            Verificar en CRM
+          </span>
+        </summary>
 
-        <p style={{ margin: "0 0 8px", fontSize: 12.5 }}>
-          <strong>Oferta sugerida:</strong>{" "}
-          {detalle.resiliencia?.oferta_sugerida || "Sin oferta definida"}
-        </p>
+        <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="kv-grid">
+            <div className="kv-item">
+              <span className="kv-label">Próxima cuota</span>
+              <span className="kv-value">
+                {detalle.numero_cuota_proxima !== null
+                  ? `Cuota ${detalle.numero_cuota_proxima}`
+                  : "Sin dato"}
+              </span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-label">Situación</span>
+              <span className="kv-value">
+                {formatArquetipo(detalle.arquetipo_id, detalle.arquetipo_etiqueta)}
+              </span>
+            </div>
+          </div>
 
-        {detalle.guia_servicios_millennium?.servicios_a_verificar_en_crm?.length >
-          0 && (
-          <ul className="motivos-list" style={{ fontSize: 12, marginBottom: 10 }}>
-            {detalle.guia_servicios_millennium.servicios_a_verificar_en_crm.map(
-              (srv, idx) => (
-                <li key={idx}>{srv}</li>
-              )
+          {detalle.motivos_negocio?.length > 1 && (
+            <ul className="motivos-list" style={{ fontSize: 12.5 }}>
+              {detalle.motivos_negocio.slice(1, 3).map((m, idx) => (
+                <li key={idx}>{m}</li>
+              ))}
+            </ul>
+          )}
+
+          {detalle.pulso_operativo?.eventos_salud_7d?.length > 0 && (
+            <div>
+              <div className="kv-label" style={{ marginBottom: 4 }}>
+                Eventos (7d)
+              </div>
+              <ul className="motivos-list" style={{ fontSize: 12 }}>
+                {detalle.pulso_operativo.eventos_salud_7d.map((ev, i) => (
+                  <li key={i}>{formatEventoHumano(ev)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 8 }}>
+            <p style={{ margin: "0 0 6px", fontSize: 12.5 }}>
+              <strong>Oferta sugerida:</strong>{" "}
+              {detalle.resiliencia?.oferta_sugerida || "Sin oferta definida"}
+            </p>
+            <div className="badge badge-warn" style={{ marginBottom: 6, fontSize: 11 }}>
+              Verificar elegibilidad en CRM interno
+            </div>
+            {detalle.guia_servicios_millennium?.servicios_a_verificar_en_crm?.length > 0 && (
+              <ul className="motivos-list" style={{ fontSize: 12 }}>
+                {detalle.guia_servicios_millennium.servicios_a_verificar_en_crm.map(
+                  (srv, idx) => (
+                    <li key={idx}>{srv}</li>
+                  )
+                )}
+              </ul>
             )}
-          </ul>
-        )}
+          </div>
+        </div>
+      </details>
 
-        {detalle.opciones_rescate?.length > 0 && (
+      {/* Guion WhatsApp directo */}
+      {detalle.opciones_rescate?.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <h3 style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 700 }}>
+            Guion de contacto
+          </h3>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {detalle.opciones_rescate.map((op) => (
               <div
@@ -327,8 +352,8 @@ export function ClientActionRail({
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Registrar gestión humana */}
       <div className="card" style={{ padding: 14 }}>

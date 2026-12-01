@@ -153,3 +153,56 @@ def test_detalle_contrato_and_gestion_persistence(client: TestClient):
     r200 = client.post("/api/v1/admin/reload", headers=headers)
     assert r200.status_code == 200
     assert r200.json()["status"] == "reloaded"
+
+
+def test_admin_token_and_reload_preserve_live_data(tmp_path: Path):
+    empty_dir = tmp_path / "empty_serving"
+    empty_dir.mkdir()
+    settings = Settings(
+        data_dir=ROOT_DIR / "mocks",
+        data_source="local",
+        data_mode="mock",
+        demo_user="jurado",
+        demo_password="clave-super-segura",
+        demo_secret_token="tok-test-gosti-123456",
+        cors_origins=["http://localhost:5173"],
+        azure_connection_string="",
+        azure_blob_container="serving",
+        azure_raw_container="raw",
+        cache_dir=tmp_path / "cache_serving",
+        gestiones_db_path=tmp_path / "gestiones.db",
+        admin_token="adm-secret-999",
+    )
+    app = create_app(settings)
+    c = TestClient(app)
+    headers = _auth_headers(c)
+
+    # Sin X-Admin-Token debe rechazar con 403
+    assert c.get("/api/v1/admin/status", headers=headers).status_code == 403
+    assert c.post("/api/v1/admin/reload", headers=headers).status_code == 403
+
+    # Con X-Admin-Token válido funciona
+    admin_headers = {**headers, "X-Admin-Token": "adm-secret-999"}
+    assert c.get("/api/v1/admin/status", headers=admin_headers).status_code == 200
+
+    # Si una recarga apunta a carpeta vacía, no debe borrar los datos vivos en RAM
+    app.state.store.settings = Settings(
+        **{**settings.__dict__, "data_dir": empty_dir}
+    )
+    r503 = c.post("/api/v1/admin/reload", headers=admin_headers)
+    assert r503.status_code == 503
+    assert r503.json()["code"] == "RELOAD_FAILED"
+    assert len(c.get("/api/v1/alertas", headers=headers).json()["items"]) > 0
+
+
+def test_trayecto_dias_filter(client: TestClient):
+    headers = _auth_headers(client)
+    d2 = client.get(
+        "/api/v1/contratos/CLI10027?incluir_trayecto=true&dias=2",
+        headers=headers,
+    )
+    assert d2.status_code == 200
+    trayecto = d2.json()["trayecto_historico"]
+    assert trayecto["dias_consultados"] == 2
+    assert trayecto["rango_desde"] == "2026-10-31"
+    assert all(s["fecha"] >= "2026-10-31" for s in trayecto["segmentos"])

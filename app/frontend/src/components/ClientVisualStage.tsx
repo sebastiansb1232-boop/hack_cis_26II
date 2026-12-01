@@ -263,108 +263,105 @@ export function ClientVisualStage({
 
         {!showTrayecto && (
           <>
-            {/* Gráfico SVG comparativo 7d vs base 30d */}
             {km7 !== null && km30 !== null ? (
-              <div
-                style={{
-                  padding: 12,
-                  borderRadius: "var(--radius-sm)",
-                  backgroundColor: "#F8FAFC",
-                  border: "1px solid var(--gosti-border)",
-                }}
-              >
-                <svg
-                  viewBox="0 0 445 96"
-                  width="100%"
-                  height="96"
-                  role="img"
-                  aria-label={`Comparación de kilometraje diario: ${km7} km en 7 días frente a ${km30} km base de 30 días`}
+              <>
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: "var(--radius-sm)",
+                    backgroundColor: "#F8FAFC",
+                    border: "1px solid var(--gosti-border)",
+                  }}
                 >
-                  <text x="0" y="18" fontSize="11" fill="#475569" fontWeight="600">
-                    Últimos 7 días
-                  </text>
-                  <rect x="110" y="7" width="240" height="16" rx="8" fill="#E2E8F0" />
-                  <rect
-                    x="110"
-                    y="7"
-                    width={Math.max(8, (km7 / maxKm) * 240)}
-                    height="16"
-                    rx="8"
-                    fill="#2563EB"
-                  />
-                  <text x="360" y="19" fontSize="11.5" fill="#0F172A" fontWeight="700">
-                    {km7.toFixed(1)} km/d
-                  </text>
+                  <svg
+                    viewBox="0 0 445 96"
+                    width="100%"
+                    height="96"
+                    role="img"
+                    aria-label={`Comparación de kilometraje diario: ${km7} km en 7 días frente a ${km30} km base de 30 días`}
+                  >
+                    <text x="0" y="18" fontSize="11" fill="#475569" fontWeight="600">
+                      Últimos 7 días
+                    </text>
+                    <rect x="110" y="7" width="240" height="16" rx="8" fill="#E2E8F0" />
+                    <rect
+                      x="110"
+                      y="7"
+                      width={Math.max(8, (km7 / maxKm) * 240)}
+                      height="16"
+                      rx="8"
+                      fill="#2563EB"
+                    />
+                    <text x="360" y="19" fontSize="11.5" fill="#0F172A" fontWeight="700">
+                      {km7.toFixed(1)} km/d
+                    </text>
 
-                  <text x="0" y="54" fontSize="11" fill="#475569" fontWeight="600">
-                    Línea base 30d
-                  </text>
-                  <rect x="110" y="43" width="240" height="16" rx="8" fill="#E2E8F0" />
-                  <rect
-                    x="110"
-                    y="43"
-                    width={Math.max(8, (km30 / maxKm) * 240)}
-                    height="16"
-                    rx="8"
-                    fill="#94A3B8"
-                  />
-                  <text x="360" y="55" fontSize="11.5" fill="#0F172A" fontWeight="700">
-                    {km30.toFixed(1)} km/d
-                  </text>
+                    <text x="0" y="54" fontSize="11" fill="#475569" fontWeight="600">
+                      Línea base 30d
+                    </text>
+                    <rect x="110" y="43" width="240" height="16" rx="8" fill="#E2E8F0" />
+                    <rect
+                      x="110"
+                      y="43"
+                      width={Math.max(8, (km30 / maxKm) * 240)}
+                      height="16"
+                      rx="8"
+                      fill="#94A3B8"
+                    />
+                    <text x="360" y="55" fontSize="11.5" fill="#0F172A" fontWeight="700">
+                      {km30.toFixed(1)} km/d
+                    </text>
 
-                  <text x="0" y="84" fontSize="11" fill="#64748B">
-                    Variación frente a su promedio habitual:{" "}
-                    {formatSignedPercent(detalle.pulso_operativo?.variacion_km_pct)}
-                  </text>
-                </svg>
-              </div>
+                    <text x="0" y="84" fontSize="11" fill="#64748B">
+                      Variación frente a su promedio habitual:{" "}
+                      {formatSignedPercent(detalle.pulso_operativo?.variacion_km_pct)}
+                    </text>
+                  </svg>
+                </div>
+
+                <div className="kv-grid">
+                  <div className="kv-item">
+                    <span className="kv-label">Km diarios (7d)</span>
+                    <span className="kv-value">{formatNumber(km7, "km/día")}</span>
+                  </div>
+                  <div className="kv-item">
+                    <span className="kv-label">Base (30d)</span>
+                    <span className="kv-value">{formatNumber(km30, "km/día")}</span>
+                  </div>
+                  <div className="kv-item">
+                    <span className="kv-label">Variación</span>
+                    <span className="kv-value">
+                      {formatSignedPercent(detalle.pulso_operativo?.variacion_km_pct)}
+                    </span>
+                  </div>
+                  <div className="kv-item">
+                    <span className="kv-label">Horas activas (7d)</span>
+                    <span className="kv-value">
+                      {formatNumber(detalle.pulso_operativo?.horas_activas_7d, "h")}
+                    </span>
+                  </div>
+                  <div className="kv-item">
+                    <span className="kv-label">Días trabajados</span>
+                    <span className="kv-value">
+                      {formatNumber(detalle.pulso_operativo?.dias_trabajados_7d, "días", 0)}
+                    </span>
+                  </div>
+                  <div className="kv-item">
+                    <span className="kv-label">Mayor parada</span>
+                    <span className="kv-value">
+                      {formatNumber(detalle.pulso_operativo?.max_parada_horas_7d, "h")}
+                    </span>
+                  </div>
+                </div>
+              </>
             ) : (
               <div className="alert-banner info">
                 <Info size={16} style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>
-                  Comparativa visual de kilometraje: <strong>Pendiente de ingesta GPS</strong> (no equivale a cero).
+                  Métricas de actividad: <strong>Pendiente de ingesta GPS</strong> (no equivale a cero). Gestiona este contrato por su historial de pagos y alertas técnicas.
                 </span>
               </div>
             )}
-
-            <div className="kv-grid">
-              <div className="kv-item">
-                <span className="kv-label">Km diarios (7d)</span>
-                <span className="kv-value">
-                  {formatNumber(km7, "km/día")}
-                </span>
-              </div>
-              <div className="kv-item">
-                <span className="kv-label">Base (30d)</span>
-                <span className="kv-value">
-                  {formatNumber(km30, "km/día")}
-                </span>
-              </div>
-              <div className="kv-item">
-                <span className="kv-label">Variación</span>
-                <span className="kv-value">
-                  {formatSignedPercent(detalle.pulso_operativo?.variacion_km_pct)}
-                </span>
-              </div>
-              <div className="kv-item">
-                <span className="kv-label">Horas activas (7d)</span>
-                <span className="kv-value">
-                  {formatNumber(detalle.pulso_operativo?.horas_activas_7d, "h")}
-                </span>
-              </div>
-              <div className="kv-item">
-                <span className="kv-label">Días trabajados</span>
-                <span className="kv-value">
-                  {formatNumber(detalle.pulso_operativo?.dias_trabajados_7d, "días", 0)}
-                </span>
-              </div>
-              <div className="kv-item">
-                <span className="kv-label">Mayor parada</span>
-                <span className="kv-value">
-                  {formatNumber(detalle.pulso_operativo?.max_parada_horas_7d, "h")}
-                </span>
-              </div>
-            </div>
           </>
         )}
 

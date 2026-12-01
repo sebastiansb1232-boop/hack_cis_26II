@@ -103,17 +103,18 @@ def _check_azure_raw_inventory(connection_string: str, container_name: str) -> d
 
 
 class GestionRepository:
-    """Persiste gestiones humanas en SQLite si hay disco persistente, o en RAM como fallback."""
+    """Persiste gestiones humanas en SQLite (WAL + caché en RAM) o en RAM como fallback."""
 
     def __init__(self, db_path: Path | None = None) -> None:
         self._lock = threading.Lock()
-        self._mem: dict[str, dict[str, Any]] = {}
+        self._cache: dict[str, dict[str, Any]] = {}
         self._db_path: Path | None = None
 
         if db_path is not None:
             try:
                 db_path.parent.mkdir(parents=True, exist_ok=True)
-                with sqlite3.connect(db_path) as conn:
+                with sqlite3.connect(db_path, timeout=5.0) as conn:
+                    conn.execute("PRAGMA journal_mode=WAL")
                     conn.execute(
                         """CREATE TABLE IF NOT EXISTS gestiones (
                             id_contrato TEXT PRIMARY KEY,
@@ -124,8 +125,19 @@ class GestionRepository:
                             updated_at TEXT NOT NULL
                         )"""
                     )
+                    rows = conn.execute(
+                        "SELECT id_contrato, estado, opcion_rescate, nota, agente, updated_at FROM gestiones"
+                    ).fetchall()
+                for r in rows:
+                    self._cache[r[0]] = {
+                        "estado": r[1],
+                        "opcion_rescate": r[2],
+                        "nota": r[3],
+                        "agente": r[4],
+                        "updated_at": r[5],
+                    }
                 self._db_path = db_path
-                logger.info("Persistencia de gestiones habilitada en SQLite: %s", db_path)
+                logger.info("Persistencia de gestiones habilitada en SQLite (WAL): %s", db_path)
             except Exception as exc:  # pragma: no cover - fallback defensivo
                 logger.warning("No se pudo inicializar SQLite (%s); usando memoria RAM", exc)
 
@@ -134,42 +146,12 @@ class GestionRepository:
         return "sqlite" if self._db_path is not None else "memory"
 
     def get_all(self) -> dict[str, dict[str, Any]]:
-        if self._db_path is None:
-            with self._lock:
-                return dict(self._mem)
-        with self._lock, sqlite3.connect(self._db_path) as conn:
-            rows = conn.execute(
-                "SELECT id_contrato, estado, opcion_rescate, nota, agente, updated_at FROM gestiones"
-            ).fetchall()
-        return {
-            r[0]: {
-                "estado": r[1],
-                "opcion_rescate": r[2],
-                "nota": r[3],
-                "agente": r[4],
-                "updated_at": r[5],
-            }
-            for r in rows
-        }
+        with self._lock:
+            return dict(self._cache)
 
     def get(self, id_contrato: str) -> dict[str, Any]:
-        if self._db_path is None:
-            with self._lock:
-                return self._mem.get(id_contrato, {"estado": "pendiente"})
-        with self._lock, sqlite3.connect(self._db_path) as conn:
-            row = conn.execute(
-                "SELECT estado, opcion_rescate, nota, agente, updated_at FROM gestiones WHERE id_contrato = ?",
-                (id_contrato,),
-            ).fetchone()
-        if not row:
-            return {"estado": "pendiente"}
-        return {
-            "estado": row[0],
-            "opcion_rescate": row[1],
-            "nota": row[2],
-            "agente": row[3],
-            "updated_at": row[4],
-        }
+        with self._lock:
+            return self._cache.get(id_contrato, {"estado": "pendiente"})
 
     def upsert(
         self,
@@ -187,18 +169,16 @@ class GestionRepository:
             "agente": agente,
             "updated_at": now,
         }
-        if self._db_path is None:
-            with self._lock:
-                self._mem[id_contrato] = record
-            return record
-
-        with self._lock, sqlite3.connect(self._db_path) as conn:
-            conn.execute(
-                """INSERT OR REPLACE INTO gestiones
-                   (id_contrato, estado, opcion_rescate, nota, agente, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (id_contrato, estado, opcion_rescate, nota, agente, now),
-            )
+        with self._lock:
+            if self._db_path is not None:
+                with sqlite3.connect(self._db_path, timeout=5.0) as conn:
+                    conn.execute(
+                        """INSERT OR REPLACE INTO gestiones
+                           (id_contrato, estado, opcion_rescate, nota, agente, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (id_contrato, estado, opcion_rescate, nota, agente, now),
+                    )
+            self._cache[id_contrato] = record
         return record
 
 
@@ -251,6 +231,14 @@ class DataStore:
         if not isinstance(raw_items, list):
             raw_items = []
 
+        # No sobrescribir datos vivos en RAM si la recarga devolvió vacío
+        with self._lock:
+            has_existing = bool(self.alertas and self.resumen)
+            if has_existing and (not raw_items or not resumen):
+                raise RuntimeError(
+                    "Recarga abortada: los artefactos nuevos están vacíos; se conservan los datos actuales en memoria."
+                )
+
         sorted_items = sorted(
             raw_items,
             key=lambda x: float(x.get("probabilidad_atraso") or 0.0),
@@ -289,7 +277,7 @@ class DataStore:
             "loaded_at": self.loaded_at,
         }
 
-    def status_snapshot(self) -> dict[str, Any]:
+    def status_snapshot(self, *, check_raw: bool = False) -> dict[str, Any]:
         with self._lock:
             return {
                 "schema_version": self.schema_version,
@@ -302,6 +290,6 @@ class DataStore:
                     self.settings.azure_connection_string,
                     self.settings.azure_raw_container,
                 )
-                if self.settings.azure_connection_string
+                if (check_raw and self.settings.azure_connection_string)
                 else None,
             }

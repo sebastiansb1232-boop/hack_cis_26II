@@ -198,58 +198,76 @@ export function AgendaView({
       </div>
 
       <div className="workspace-split">
-        {/* Columna central: 3 KPIs + Escenario Visual del cliente + Lista compacta */}
+        {/* Columna central: Filtros rápidos accionables -> Lista priorizada -> Detalle visual */}
         <div className="workspace-main">
           <div className="kpi-row-3">
-            <div className="card kpi-mini">
+            <button
+              type="button"
+              className={`card kpi-mini ${filters.tab === "prioridad_alta" && !filters.soloInvisible ? "active" : ""}`}
+              onClick={() =>
+                onChangeFilters({
+                  ...filters,
+                  tab: "prioridad_alta",
+                  soloInvisible: false,
+                  franja: "",
+                  canal: "",
+                })
+              }
+            >
               <div className="kpi-icon-box">
                 <Users size={18} />
               </div>
               <div>
-                <div className="kv-label">Priorizados (Top 20%)</div>
-                <div style={{ fontSize: 20, fontWeight: 700 }}>
+                <div className="kv-label">Por atender (Top 20%)</div>
+                <div style={{ fontSize: 19, fontWeight: 700 }}>
                   {resumen?.contratos_top_20 ?? "Sin dato"}
                 </div>
               </div>
-            </div>
+            </button>
 
-            <div className="card kpi-mini">
+            <button
+              type="button"
+              className={`card kpi-mini ${filters.soloInvisible ? "active" : ""}`}
+              onClick={() =>
+                onChangeFilters({
+                  ...filters,
+                  tab: "prioridad_alta",
+                  soloInvisible: !filters.soloInvisible,
+                  franja: "",
+                  canal: "",
+                })
+              }
+            >
               <div className="kpi-icon-box">
                 <Sparkles size={18} />
               </div>
               <div>
-                <div className="kv-label">Alertas invisibles GPS</div>
-                <div style={{ fontSize: 20, fontWeight: 700 }}>
+                <div className="kv-label">Solo alerta GPS</div>
+                <div style={{ fontSize: 19, fontWeight: 700 }}>
                   {resumen?.alertas_invisibles_gps ?? "Pendiente GPS"}
                 </div>
               </div>
-            </div>
+            </button>
 
-            <div className="card kpi-mini">
-              <div className="kpi-icon-box" style={{ backgroundColor: "var(--success-bg)", color: "var(--success-text)" }}>
+            <button
+              type="button"
+              className={`card kpi-mini ${filters.tab === "escudo" ? "active" : ""}`}
+              onClick={() => handleTabClick("escudo")}
+            >
+              <div
+                className="kpi-icon-box"
+                style={{ backgroundColor: "var(--success-bg)", color: "var(--success-text)" }}
+              >
                 <Shield size={18} />
               </div>
               <div>
-                <div className="kv-label">Protegidos (Escudo)</div>
-                <div style={{ fontSize: 20, fontWeight: 700 }}>
+                <div className="kv-label">Protegidos (No cobrar)</div>
+                <div style={{ fontSize: 19, fontWeight: 700 }}>
                   {totalProtegidos ?? "Sin dato"}
                 </div>
               </div>
-            </div>
+            </button>
           </div>
-
-          <ClientVisualStage
-            detalle={selectedDetail}
-            loading={detailLoading}
-            error={detailError}
-            fechaCorte={fechaCorte}
-            showTrayecto={showTrayecto}
-            trayectoDias={trayectoDias}
-            trayectoLoading={trayectoLoading}
-            trayectoError={trayectoError}
-            onLoadTrayecto={onLoadTrayecto}
-            onHideTrayecto={onHideTrayecto}
-          />
 
           {/* Vistas rápidas */}
           <div className="tabs-row" role="tablist" aria-label="Vistas rápidas de agenda">
@@ -551,6 +569,20 @@ export function AgendaView({
               </div>
             </>
           )}
+
+          {/* Detalle operativo y recorrido histórico del contrato seleccionado */}
+          <ClientVisualStage
+            detalle={selectedDetail}
+            loading={detailLoading}
+            error={detailError}
+            fechaCorte={fechaCorte}
+            showTrayecto={showTrayecto}
+            trayectoDias={trayectoDias}
+            trayectoLoading={trayectoLoading}
+            trayectoError={trayectoError}
+            onLoadTrayecto={onLoadTrayecto}
+            onHideTrayecto={onHideTrayecto}
+          />
         </div>
 
         {/* Columna derecha: Tarjeta azul Gosti + Motivos + CRM/Guion + Gestión */}

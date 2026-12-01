@@ -39,6 +39,7 @@ class Settings:
     azure_raw_container: str
     cache_dir: Path
     gestiones_db_path: Path | None
+    admin_token: str = ""
 
 
 def load_settings() -> Settings:
@@ -91,4 +92,5 @@ def load_settings() -> Settings:
         azure_raw_container=azure_raw_container,
         cache_dir=cache_dir,
         gestiones_db_path=gestiones_db_path,
+        admin_token=os.getenv("ADMIN_TOKEN", "").strip(),
     )

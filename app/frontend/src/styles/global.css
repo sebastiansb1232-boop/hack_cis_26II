@@ -373,12 +373,32 @@ button {
   font-size: 13px;
 }
 
-/* Workspace de 3 columnas (Central + Rail derecho de acción) */
+/* Workspace de 3 columnas (Cola primero + Panel derecho de acción) */
 .workspace-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: 16px;
   align-items: start;
+}
+
+.kpi-mini {
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kpi-mini:hover {
+  border-color: var(--gosti-blue);
+  background-color: var(--gosti-sky-bg);
+}
+
+.kpi-mini.active {
+  border-color: var(--gosti-blue);
+  background-color: var(--gosti-sky-bg);
 }
 
 .workspace-main {
@@ -404,11 +424,8 @@ button {
   gap: 12px;
 }
 
-.kpi-mini {
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.kpi-mini-static {
+  padding: 12px 14px;
 }
 
 .kpi-icon-box {
