@@ -375,12 +375,11 @@ button {
   font-size: 13px;
 }
 
-/* Workspace de 3 columnas (Cola primero + Panel derecho de acción) */
+/* Workspace en 2 partes de ancho completo (Parte 1: Cola -> Parte 2: Expediente) */
 .workspace-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 14px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .kpi-mini {
@@ -413,9 +412,7 @@ button {
 .action-rail {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  position: sticky;
-  top: 12px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -528,6 +525,11 @@ button {
   overflow-x: auto;
 }
 
+.agenda-table-scroll {
+  max-height: 330px;
+  overflow-y: auto;
+}
+
 .agenda-table {
   width: 100%;
   border-collapse: collapse;
@@ -535,7 +537,7 @@ button {
 }
 
 .agenda-table th {
-  padding: 8px 8px;
+  padding: 9px 10px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -544,9 +546,15 @@ button {
   white-space: nowrap;
 }
 
+.agenda-table-scroll .agenda-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
 .agenda-table td {
-  padding: 8px 8px;
-  font-size: 12.5px;
+  padding: 9px 10px;
+  font-size: 13px;
   border-bottom: 1px solid var(--gosti-border);
   vertical-align: middle;
 }
@@ -884,14 +892,18 @@ button {
   gap: 8px;
 }
 
-@media (max-width: 1180px) {
-  .workspace-split {
-    grid-template-columns: 1fr;
-  }
+.detail-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
 
-  .action-rail {
-    position: static;
-  }
+.detail-2col-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
 }
 
 @media (max-width: 960px) {
@@ -931,7 +943,9 @@ button {
 
   .visual-stage-grid,
   .lanes-grid,
-  .dashboard-2col {
+  .dashboard-2col,
+  .detail-2col,
+  .detail-2col-map {
     grid-template-columns: minmax(0, 1fr);
   }
 }

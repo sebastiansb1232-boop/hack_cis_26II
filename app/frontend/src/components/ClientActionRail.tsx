@@ -12,6 +12,8 @@ import {
   Loader2,
   Lock,
   MapPin,
+  MessageSquare,
+  Phone,
   Shield,
   WifiOff,
 } from "lucide-react";
@@ -251,91 +253,106 @@ export function ClientActionRail({
   const semaforo = getSemaforoInfo(detalle);
 
   return (
-    <aside className="action-rail" aria-label={`Acciones para ${detalle.id_contrato}`}>
-      {/* Tarjeta azul protagonista: Qué hacer ahora */}
-      <div className="gosti-hero-card" style={{ padding: "11px 14px" }}>
+    <section className="action-rail" aria-label={`Expediente y acciones para ${detalle.id_contrato}`}>
+      {/* Parte 2: Cabecera protagonista del contrato seleccionado */}
+      <div className="gosti-hero-card" style={{ padding: "14px 18px" }}>
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "flex-start",
-            gap: 8,
-            marginBottom: 6,
+            gap: 16,
+            flexWrap: "wrap",
           }}
         >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 10.5, color: "#BFDBFE", fontWeight: 700, letterSpacing: "0.05em" }}>
-              ACCIÓN RECOMENDADA
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <div style={{ fontSize: 11, color: "#BFDBFE", fontWeight: 700, letterSpacing: "0.05em" }}>
+              EXPEDIENTE ACTIVO · ACCIÓN RECOMENDADA
             </div>
-            <div style={{ fontSize: 16, fontWeight: 700, marginTop: 1 }}>{canalLabel}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{canalLabel}</div>
+            {detalle.motivos_negocio?.[0] && (
+              <p
+                style={{
+                  margin: "6px 0 0",
+                  fontSize: 13,
+                  color: "#EFF6FF",
+                  lineHeight: 1.45,
+                }}
+              >
+                {detalle.motivos_negocio[0]}
+              </p>
+            )}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-            <span
-              className="badge tabular-nums"
-              style={{
-                backgroundColor: "rgba(255,255,255,0.22)",
-                color: "#FFFFFF",
-                borderColor: "rgba(255,255,255,0.35)",
-              }}
-              title="Riesgo estimado de atraso ≥ 7 días"
-            >
-              {formatPercent(detalle.probabilidad_atraso, 0, "N/D")}
-            </span>
-            <span
-              className="badge"
-              style={{
-                backgroundColor: "rgba(255,255,255,0.14)",
-                color: "#FFFFFF",
-                borderColor: "rgba(255,255,255,0.25)",
-              }}
-            >
-              {detalle.id_contrato}
-            </span>
-          </div>
-        </div>
-
-        {detalle.motivos_negocio?.[0] && (
-          <p
+          <div
             style={{
-              margin: "0 0 8px",
-              fontSize: 12.5,
-              color: "#EFF6FF",
-              lineHeight: 1.4,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-end",
+              gap: 8,
+              flexShrink: 0,
             }}
           >
-            {detalle.motivos_negocio[0]}
-          </p>
-        )}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span
+                className="badge tabular-nums"
+                style={{
+                  backgroundColor: "rgba(255,255,255,0.22)",
+                  color: "#FFFFFF",
+                  borderColor: "rgba(255,255,255,0.35)",
+                  fontSize: 13,
+                }}
+                title="Riesgo estimado de atraso ≥ 7 días"
+              >
+                Riesgo {formatPercent(detalle.probabilidad_atraso, 0, "N/D")}
+              </span>
+              <span
+                className="badge"
+                style={{
+                  backgroundColor: "rgba(255,255,255,0.14)",
+                  color: "#FFFFFF",
+                  borderColor: "rgba(255,255,255,0.25)",
+                }}
+              >
+                {detalle.id_contrato} · {detalle.codigo_unidad}
+              </span>
+            </div>
 
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <span
-            className="badge"
-            style={{ backgroundColor: "rgba(255,255,255,0.16)", color: "#FFFFFF" }}
-          >
-            {detalle.codigo_unidad} · {formatCarril(detalle.carril_triage)}
-          </span>
-          <span
-            className="badge"
-            style={{ backgroundColor: "rgba(255,255,255,0.16)", color: "#FFFFFF" }}
-          >
-            {formatEstadoGestion(detalle.gestion_humana?.estado)}
-          </span>
-          {detalle.bloqueo_activo && (
-            <span className="badge badge-danger">
-              <Lock size={11} /> Bloqueo activo
-            </span>
-          )}
-          {detalle.protegido && (
-            <span className="badge badge-success">
-              <Shield size={11} /> Protegido
-            </span>
-          )}
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <span
+                className="badge"
+                style={{ backgroundColor: "rgba(255,255,255,0.16)", color: "#FFFFFF" }}
+              >
+                {formatCarril(detalle.carril_triage)}
+              </span>
+              <span
+                className="badge"
+                style={{ backgroundColor: "rgba(255,255,255,0.16)", color: "#FFFFFF" }}
+              >
+                {formatEstadoGestion(detalle.gestion_humana?.estado)}
+              </span>
+              {detalle.bloqueo_activo && (
+                <span className="badge badge-danger">
+                  <Lock size={11} /> Bloqueo activo
+                </span>
+              )}
+              {detalle.protegido && (
+                <span className="badge badge-success">
+                  <Shield size={11} /> Protegido
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Selector de pestañas del panel derecho */}
-      <div className="segmented-control" role="tablist" aria-label="Detalle y gestión del contrato">
+      {/* Selector de pestañas de la segunda parte */}
+      <div
+        className="segmented-control"
+        style={{ maxWidth: 480 }}
+        role="tablist"
+        aria-label="Detalle y gestión del contrato"
+      >
         <button
           type="button"
           role="tab"
@@ -372,7 +389,7 @@ export function ClientActionRail({
         </button>
       </div>
 
-      {/* TAB 1: Gestionar (Guion + Formulario compacto sobre el pliegue) */}
+      {/* TAB 1: Gestionar (2 columnas: Guion a la izquierda + Registro a la derecha) */}
       {activeTab === "gestionar" && (
         <>
           {detalle.protegido && detalle.motivo_proteccion && (
@@ -390,66 +407,122 @@ export function ClientActionRail({
             </div>
           )}
 
-          {activeScript && (
-            <div className="card" style={{ padding: 11 }}>
+          <div className="detail-2col">
+            <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  gap: 6,
-                  marginBottom: 6,
+                  gap: 8,
+                  flexWrap: "wrap",
                 }}
               >
-                <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>
-                  Guion de contacto
-                </h3>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => handleCopy(activeScript.id, activeScript.guion_whatsapp)}
-                >
-                  {copiedId === activeScript.id ? (
-                    <>
-                      <Check size={13} color="var(--success-text)" />
-                      Guion copiado
-                    </>
+                <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  {detalle.contacto_optimo?.canal_sugerido === "LLAMADA_PREVENTIVA" ? (
+                    <Phone size={14} color="var(--gosti-blue)" />
                   ) : (
-                    <>
-                      <Copy size={13} />
-                      Copiar guion
-                    </>
+                    <MessageSquare size={14} color="var(--gosti-blue)" />
                   )}
-                </button>
+                  <span>Guía de contacto y speech sugerido</span>
+                </h3>
+
+                {activeScript && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => handleCopy(activeScript.id, activeScript.guion_whatsapp)}
+                  >
+                    {copiedId === activeScript.id ? (
+                      <>
+                        <Check size={13} color="var(--success-text)" />
+                        Guion copiado
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={13} />
+                        Copiar guion
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
 
-              {detalle.opciones_rescate.length > 1 ? (
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                  {detalle.opciones_rescate.map((op) => (
-                    <button
-                      key={op.id}
-                      type="button"
-                      className={`tab-pill ${op.id === activeScript.id ? "active" : ""}`}
-                      style={{ padding: "4px 9px", fontSize: 11.5 }}
-                      onClick={() => setSelectedScriptId(op.id)}
-                    >
-                      {op.etiqueta}
-                    </button>
-                  ))}
+              <div className="kv-grid" style={{ padding: "8px 10px", borderRadius: "var(--radius-sm)", backgroundColor: "#F8FAFC", border: "1px solid var(--gosti-border)" }}>
+                <div className="kv-item">
+                  <span className="kv-label">Canal recomendado</span>
+                  <span className="kv-value" style={{ fontSize: 12.5 }}>
+                    {formatCanal(detalle.contacto_optimo?.canal_sugerido)}
+                  </span>
                 </div>
-              ) : (
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
-                  {activeScript.etiqueta}
+                <div className="kv-item">
+                  <span className="kv-label">Franja histórica</span>
+                  <span className="kv-value" style={{ fontSize: 12.5 }}>
+                    {formatFranja(detalle.contacto_optimo?.franja_horaria)}
+                  </span>
+                </div>
+                <div className="kv-item">
+                  <span className="kv-label">Tono de gestión</span>
+                  <span className="kv-value" style={{ fontSize: 12.5 }}>
+                    {detalle.tono_gestion}
+                  </span>
+                </div>
+                <div className="kv-item">
+                  <span className="kv-label">Día habitual pago</span>
+                  <span className="kv-value" style={{ fontSize: 12.5 }}>
+                    {detalle.contacto_optimo?.dia_habitual_pago || "Sin patrón claro"}
+                  </span>
+                </div>
+              </div>
+
+              {detalle.guia_servicios_millennium?.palanca_anti_ghosting && (
+                <div className="alert-banner info" style={{ padding: "8px 10px" }}>
+                  <Info size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div style={{ fontSize: 12 }}>
+                    <strong>Enfoque de conversación (anti-ghosting):</strong>{" "}
+                    {detalle.guia_servicios_millennium.palanca_anti_ghosting}
+                  </div>
                 </div>
               )}
 
-              <div className="script-box" style={{ padding: "8px 10px", fontSize: 12 }}>
-                {activeScript.guion_whatsapp}
+              {activeScript ? (
+                <div>
+                  {detalle.opciones_rescate.length > 1 ? (
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+                      {detalle.opciones_rescate.map((op) => (
+                        <button
+                          key={op.id}
+                          type="button"
+                          className={`tab-pill ${op.id === activeScript.id ? "active" : ""}`}
+                          style={{ padding: "4px 9px", fontSize: 11.5 }}
+                          onClick={() => setSelectedScriptId(op.id)}
+                        >
+                          {op.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      Speech sugerido · {activeScript.etiqueta}
+                    </div>
+                  )}
+
+                  <div className="script-box" style={{ padding: "10px 12px", fontSize: 13, lineHeight: 1.5 }}>
+                    {activeScript.guion_whatsapp}
+                  </div>
+                </div>
+              ) : (
+                <div style={{ color: "var(--text-secondary)", fontSize: 12.5 }}>
+                  No hay speech sugerido para este contrato.
+                </div>
+              )}
+
+              <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                Datos de contacto del titular disponibles en CRM interno. Respeta la franja histórica sugerida al {fechaCorte}.
               </div>
             </div>
-          )}
 
-          <div className="card" style={{ padding: 11 }}>
+            <div className="card" style={{ padding: 14 }}>
             <div
               style={{
                 display: "flex",
@@ -554,19 +627,20 @@ export function ClientActionRail({
             <button
               type="button"
               className="btn btn-primary"
-              style={{ width: "100%", padding: "8px 12px" }}
+              style={{ width: "100%", padding: "9px 14px" }}
               onClick={() => setConfirmOpen(true)}
               disabled={saving}
             >
               Guardar gestión
             </button>
           </div>
+          </div>
         </>
       )}
 
-      {/* TAB 2: Actividad y Mapa histórico bajo demanda */}
+      {/* TAB 2: Actividad y Mapa histórico bajo demanda (2 columnas: Mapa ancho + Pulso/Semáforo) */}
       {activeTab === "actividad" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {detailError && (
             <div className="alert-banner danger" role="alert">
               <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -592,8 +666,9 @@ export function ClientActionRail({
             </div>
           )}
 
-          {/* Tarjeta 1: Recorrido histórico bajo demanda (OpenStreetMap) */}
-          <div className="card" style={{ padding: 13, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="detail-2col-map">
+          {/* Columna izquierda: Recorrido histórico bajo demanda (OpenStreetMap) */}
+          <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
             <div
               style={{
                 display: "flex",
@@ -732,8 +807,9 @@ export function ClientActionRail({
               )}
           </div>
 
-          {/* Tarjeta 2: Pulso operativo (7d vs 30d) */}
-          <div className="card" style={{ padding: 13, display: "flex", flexDirection: "column", gap: 10 }}>
+          {/* Columna derecha: Pulso operativo + Semáforo Anti-Ghosting */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+          <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
             <div>
               <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
                 <Activity size={15} color="var(--gosti-blue)" />
@@ -894,66 +970,70 @@ export function ClientActionRail({
               La cobertura mide días válidos en el histórico al {fechaCorte}; no indica disponibilidad en vivo.
             </p>
           </div>
+          </div>
+          </div>
         </div>
       )}
 
-      {/* TAB 3: Contexto, Motivos y Verificación CRM */}
+      {/* TAB 3: Contexto, Motivos y Verificación CRM (2 columnas) */}
       {activeTab === "crm" && (
-        <div className="card" style={{ padding: 13, display: "flex", flexDirection: "column", gap: 11 }}>
-          <div className="kv-grid">
-            <div className="kv-item">
-              <span className="kv-label">Próxima cuota</span>
-              <span className="kv-value tabular-nums">
-                {detalle.numero_cuota_proxima !== null
-                  ? `Cuota ${detalle.numero_cuota_proxima}`
-                  : "Sin dato"}
-              </span>
+        <div className="detail-2col">
+          <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="kv-grid">
+              <div className="kv-item">
+                <span className="kv-label">Próxima cuota</span>
+                <span className="kv-value tabular-nums">
+                  {detalle.numero_cuota_proxima !== null
+                    ? `Cuota ${detalle.numero_cuota_proxima}`
+                    : "Sin dato"}
+                </span>
+              </div>
+              <div className="kv-item">
+                <span className="kv-label">Situación</span>
+                <span className="kv-value">
+                  {formatArquetipo(detalle.arquetipo_id, detalle.arquetipo_etiqueta)}
+                </span>
+              </div>
+              <div className="kv-item">
+                <span className="kv-label">Canal recomendado</span>
+                <span className="kv-value">
+                  {formatCanal(detalle.contacto_optimo?.canal_sugerido)}
+                </span>
+              </div>
+              <div className="kv-item">
+                <span className="kv-label">Tono de gestión</span>
+                <span className="kv-value">{detalle.tono_gestion}</span>
+              </div>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Situación</span>
-              <span className="kv-value">
-                {formatArquetipo(detalle.arquetipo_id, detalle.arquetipo_etiqueta)}
-              </span>
-            </div>
-            <div className="kv-item">
-              <span className="kv-label">Canal recomendado</span>
-              <span className="kv-value">
-                {formatCanal(detalle.contacto_optimo?.canal_sugerido)}
-              </span>
-            </div>
-            <div className="kv-item">
-              <span className="kv-label">Tono de gestión</span>
-              <span className="kv-value">{detalle.tono_gestion}</span>
-            </div>
+
+            {detalle.motivos_negocio?.length > 0 && (
+              <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 10 }}>
+                <div className="section-eyebrow" style={{ marginBottom: 6 }}>
+                  Motivos de priorización
+                </div>
+                <ul className="motivos-list" style={{ fontSize: 12.5 }}>
+                  {detalle.motivos_negocio.map((m, idx) => (
+                    <li key={idx}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {detalle.pulso_operativo?.eventos_salud_7d?.length > 0 && (
+              <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 10 }}>
+                <div className="section-eyebrow" style={{ marginBottom: 6 }}>
+                  Eventos de salud (7d)
+                </div>
+                <ul className="motivos-list" style={{ fontSize: 12 }}>
+                  {detalle.pulso_operativo.eventos_salud_7d.map((ev, i) => (
+                    <li key={i}>{formatEventoHumano(ev)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
-          {detalle.motivos_negocio?.length > 0 && (
-            <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 9 }}>
-              <div className="section-eyebrow" style={{ marginBottom: 6 }}>
-                Motivos de priorización
-              </div>
-              <ul className="motivos-list" style={{ fontSize: 12.5 }}>
-                {detalle.motivos_negocio.map((m, idx) => (
-                  <li key={idx}>{m}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {detalle.pulso_operativo?.eventos_salud_7d?.length > 0 && (
-            <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 9 }}>
-              <div className="section-eyebrow" style={{ marginBottom: 6 }}>
-                Eventos de salud (7d)
-              </div>
-              <ul className="motivos-list" style={{ fontSize: 12 }}>
-                {detalle.pulso_operativo.eventos_salud_7d.map((ev, i) => (
-                  <li key={i}>{formatEventoHumano(ev)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div style={{ borderTop: "1px solid var(--gosti-border)", paddingTop: 9 }}>
+          <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
             <div
               style={{
                 display: "flex",
@@ -961,7 +1041,6 @@ export function ClientActionRail({
                 justifyContent: "space-between",
                 gap: 6,
                 flexWrap: "wrap",
-                marginBottom: 6,
               }}
             >
               <span
@@ -969,7 +1048,7 @@ export function ClientActionRail({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 6,
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: 700,
                 }}
               >
@@ -981,13 +1060,13 @@ export function ClientActionRail({
               </span>
             </div>
 
-            <p style={{ margin: "0 0 6px", fontSize: 12.5 }}>
+            <p style={{ margin: 0, fontSize: 13 }}>
               <strong>Oferta sugerida:</strong>{" "}
               {detalle.resiliencia?.oferta_sugerida || "Sin oferta definida"}
             </p>
 
             {detalle.guia_servicios_millennium?.servicios_a_verificar_en_crm?.length > 0 && (
-              <ul className="motivos-list" style={{ fontSize: 12 }}>
+              <ul className="motivos-list" style={{ fontSize: 12.5 }}>
                 {detalle.guia_servicios_millennium.servicios_a_verificar_en_crm.map(
                   (srv, idx) => (
                     <li key={idx}>{srv}</li>
@@ -1035,6 +1114,6 @@ export function ClientActionRail({
           </div>
         </div>
       )}
-    </aside>
+    </section>
   );
 }

@@ -35,7 +35,7 @@ export interface AgendaFiltersState {
   franja: string;
   canal: string;
   soloInvisible: boolean;
-  sortBy: "probabilidad" | "prioridad";
+  sortBy: "probabilidad" | "prioridad" | "contactabilidad";
 }
 
 interface AgendaViewProps {
@@ -89,6 +89,29 @@ function laneDotClass(carril: string, protegido: boolean): string {
   return "lane-telemetria";
 }
 
+function getContactSemaforoBadge(c: AlertaContrato): {
+  cls: string;
+  label: string;
+  rank: number;
+} {
+  const co = c.contacto_optimo;
+  if (c.protegido || co?.canal_sugerido === "NO_CONTACTAR_COBRANZA") {
+    return { cls: "badge-success", label: "Protegido", rank: 0 };
+  }
+  if (
+    !co ||
+    c.estado_gps === "SIN_SENAL" ||
+    co.confianza_ventana === "SIN_VENTANA_CONFIABLE" ||
+    co.franja_horaria === "SIN_VENTANA_CONFIABLE"
+  ) {
+    return { cls: "badge-neutral", label: "Sin ventana GPS", rank: 1 };
+  }
+  if (co.canal_sugerido === "LLAMADA_PREVENTIVA" && co.nivel_friccion_vial !== "ALTA") {
+    return { cls: "badge-success", label: "Baja fricción", rank: 3 };
+  }
+  return { cls: "badge-warn", label: "Alta fricción", rank: 2 };
+}
+
 export function AgendaView({
   items,
   loading,
@@ -123,7 +146,11 @@ export function AgendaView({
     });
 
     return [...filtered].sort((a, b) => {
-      if (filters.sortBy === "prioridad") {
+      if (filters.sortBy === "contactabilidad") {
+        const diffSem =
+          getContactSemaforoBadge(b).rank - getContactSemaforoBadge(a).rank;
+        if (diffSem !== 0) return diffSem;
+      } else if (filters.sortBy === "prioridad") {
         const diffPrio =
           (PRIORIDAD_RANK[b.prioridad] ?? 0) - (PRIORIDAD_RANK[a.prioridad] ?? 0);
         if (diffPrio !== 0) return diffPrio;
@@ -322,11 +349,15 @@ export function AgendaView({
                 onChange={(e) =>
                   onChangeFilters({
                     ...filters,
-                    sortBy: e.target.value as "probabilidad" | "prioridad",
+                    sortBy: e.target.value as
+                      | "probabilidad"
+                      | "prioridad"
+                      | "contactabilidad",
                   })
                 }
               >
                 <option value="probabilidad">Orden: Riesgo</option>
+                <option value="contactabilidad">Orden: Baja fricción + Riesgo</option>
                 <option value="prioridad">Orden: Prioridad</option>
               </select>
 
@@ -395,7 +426,7 @@ export function AgendaView({
 
           {!loading && !error && visibleItems.length > 0 && (
             <>
-              <div className="card table-wrap">
+              <div className="card table-wrap agenda-table-scroll">
                 <table className="agenda-table">
                   <thead>
                     <tr>
@@ -410,6 +441,7 @@ export function AgendaView({
                   <tbody>
                     {visibleItems.map((c) => {
                       const isSelected = c.id_contrato === selectedId;
+                      const semaforo = getContactSemaforoBadge(c);
                       return (
                         <tr
                           key={c.id_contrato}
@@ -417,10 +449,20 @@ export function AgendaView({
                           onClick={() => onSelectContract(c.id_contrato)}
                         >
                           <td>
-                            <div style={{ fontWeight: 700 }}>{c.id_contrato}</div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <span style={{ fontWeight: 700 }}>{c.id_contrato}</span>
+                              {c.alerta_invisible_gps && (
+                                <span
+                                  className="badge badge-blue"
+                                  style={{ fontSize: 10.5, padding: "1px 6px" }}
+                                  title="Cliente al día en pagos con alerta operativa GPS"
+                                >
+                                  Alerta GPS
+                                </span>
+                              )}
+                            </div>
                             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                               {c.codigo_unidad}
-                              {c.alerta_invisible_gps ? " · GPS" : ""}
                             </div>
                           </td>
                           <td className="tabular-nums" style={{ fontWeight: 700 }}>
@@ -444,7 +486,15 @@ export function AgendaView({
                             </div>
                           </td>
                           <td>
-                            <div>{formatCanal(c.contacto_optimo?.canal_sugerido)}</div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <span>{formatCanal(c.contacto_optimo?.canal_sugerido)}</span>
+                              <span
+                                className={`badge ${semaforo.cls}`}
+                                style={{ fontSize: 10.5, padding: "1px 6px" }}
+                              >
+                                {semaforo.label}
+                              </span>
+                            </div>
                             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                               {formatFranja(c.contacto_optimo?.franja_horaria)}
                             </div>
@@ -466,7 +516,9 @@ export function AgendaView({
               </div>
 
               <div className="mobile-cards">
-                {visibleItems.map((c) => (
+                {visibleItems.map((c) => {
+                  const semaforo = getContactSemaforoBadge(c);
+                  return (
                   <button
                     key={c.id_contrato}
                     type="button"
@@ -516,6 +568,10 @@ export function AgendaView({
                       </span>
                     </div>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {c.alerta_invisible_gps && (
+                        <span className="badge badge-blue">Alerta GPS</span>
+                      )}
+                      <span className={`badge ${semaforo.cls}`}>{semaforo.label}</span>
                       <span className="badge badge-blue">
                         {formatCanal(c.contacto_optimo?.canal_sugerido)}
                       </span>
@@ -529,7 +585,8 @@ export function AgendaView({
                       </span>
                     </div>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}

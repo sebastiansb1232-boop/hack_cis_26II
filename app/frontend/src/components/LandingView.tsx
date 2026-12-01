@@ -218,8 +218,8 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         >
           <img
             ref={heroImgRef}
-            src="/gosti-mascot.svg"
-            alt="Mascota oficial de Gosti"
+            src="/gosti-hero.png"
+            alt="Mascota oficial de Gosti saludando"
             className="landing-hero-img"
           />
         </div>
@@ -253,7 +253,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       >
         <img
           ref={companionImgRef}
-          src="/gosti-mascot.svg"
+          src="/gosti-hero.png"
           alt=""
           className="gosti-companion-img"
         />

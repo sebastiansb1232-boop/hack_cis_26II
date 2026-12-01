@@ -121,7 +121,7 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
         aria-label="Mapa histórico OpenStreetMap de la unidad seleccionada"
         style={{
           width: "100%",
-          height: 250,
+          height: 290,
           borderRadius: "var(--radius-sm)",
           border: "1px solid var(--gosti-border)",
           overflow: "hidden",
