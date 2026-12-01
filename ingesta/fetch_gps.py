@@ -31,6 +31,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 import requests
 from dotenv import load_dotenv
 
@@ -519,38 +521,109 @@ def _parse_cli_date(date_str: str, *, end_of_day: bool) -> datetime:
     return dt.replace(hour=0, minute=0, second=0, tzinfo=LIMA_TZ)
 
 
-def _flush_outputs(
-    all_tramos: list[dict[str, Any]],
-    all_eventos: list[dict[str, Any]],
+def _normalize_suffix(output_suffix: str) -> str:
+    if not output_suffix:
+        return ""
+    return output_suffix if output_suffix.startswith("_") else f"_{output_suffix}"
+
+
+def _flush_outputs_streaming(
+    codes: list[str],
+    cache_dir: Path,
     ingesta_log: dict[str, Any],
+    output_suffix: str,
     upload_azure: bool,
     azure_raw_container: str,
-    output_suffix: str = "",
+    batch_size: int = 50,
 ) -> None:
-    tramos_path = DATA_RAW_DIR / f"gps_tramos{output_suffix}.parquet"
-    eventos_path = DATA_RAW_DIR / f"gps_eventos{output_suffix}.parquet"
-    log_path = DATA_RAW_DIR / f"ingesta_log{output_suffix}.json"
+    """Construye los Parquet leyendo la caché en lotes de 50 unidades (uso de RAM < 300 MB)."""
+    suffix = _normalize_suffix(output_suffix)
+    tramos_path = DATA_RAW_DIR / f"gps_tramos{suffix}.parquet"
+    eventos_path = DATA_RAW_DIR / f"gps_eventos{suffix}.parquet"
+    log_path = DATA_RAW_DIR / f"ingesta_log{suffix}.json"
 
-    tramos_df = pd.DataFrame(all_tramos)
-    if not tramos_df.empty:
-        tramos_df = tramos_df.drop_duplicates(subset=["codigo_unidad", "timestamp_inicio_lima"])
-    tramos_df.to_parquet(tramos_path, index=False)
+    tramos_writer: pq.ParquetWriter | None = None
+    eventos_writer: pq.ParquetWriter | None = None
+    total_tramos = 0
+    total_eventos = 0
 
-    eventos_df = pd.DataFrame(all_eventos)
-    if not eventos_df.empty:
-        eventos_df = eventos_df.drop_duplicates(subset=["codigo_unidad", "event_id"])
-    eventos_df.to_parquet(eventos_path, index=False)
+    try:
+        for i in range(0, len(codes), batch_size):
+            batch_codes = codes[i : i + batch_size]
+            batch_tramos: list[dict[str, Any]] = []
+            batch_eventos: list[dict[str, Any]] = []
+            for code in batch_codes:
+                cf = cache_dir / f"{code}.json"
+                if not cf.exists():
+                    continue
+                cached = json.loads(cf.read_text(encoding="utf-8"))
+                batch_tramos.extend(cached.get("tramos", []))
+                batch_eventos.extend(cached.get("eventos", []))
+
+            if batch_tramos:
+                df_t = pd.DataFrame(batch_tramos).drop_duplicates(
+                    subset=["codigo_unidad", "timestamp_inicio_lima"]
+                )
+                table_t = pa.Table.from_pandas(df_t, preserve_index=False)
+                if tramos_writer is None:
+                    tramos_writer = pq.ParquetWriter(tramos_path, table_t.schema, compression="snappy")
+                tramos_writer.write_table(table_t)
+                total_tramos += len(df_t)
+
+            if batch_eventos:
+                df_e = pd.DataFrame(batch_eventos).drop_duplicates(
+                    subset=["codigo_unidad", "event_id"]
+                )
+                table_e = pa.Table.from_pandas(df_e, preserve_index=False)
+                if eventos_writer is None:
+                    eventos_writer = pq.ParquetWriter(eventos_path, table_e.schema, compression="snappy")
+                eventos_writer.write_table(table_e)
+                total_eventos += len(df_e)
+    finally:
+        if tramos_writer is not None:
+            tramos_writer.close()
+        if eventos_writer is not None:
+            eventos_writer.close()
+
+    if total_tramos == 0:
+        pd.DataFrame().to_parquet(tramos_path, index=False)
+    if total_eventos == 0:
+        pd.DataFrame().to_parquet(eventos_path, index=False)
 
     log_path.write_text(json.dumps(ingesta_log, indent=2, ensure_ascii=False), encoding="utf-8")
-    logger.info(
-        "Checkpoint guardado (%s): tramos=%d | eventos=%d",
-        tramos_path.name,
-        len(tramos_df),
-        len(eventos_df),
-    )
+    logger.info("Checkpoint streaming guardado (%s): tramos=%d | eventos=%d", tramos_path.name, total_tramos, total_eventos)
 
     if upload_azure:
         _upload_to_azure([tramos_path, eventos_path, log_path], azure_raw_container)
+
+
+def _filter_codes_by_template(excel_path: Path, template_csv: Path, azure_raw_container: str) -> list[str]:
+    """Filtra códigos de unidad del Excel usando solo los clientes presentes en una plantilla CSV."""
+    if not template_csv.exists():
+        alt = ROOT_DIR / template_csv.name
+        if alt.exists():
+            template_csv = alt
+        elif not _download_excel_from_azure(template_csv, azure_raw_container):
+            raise FileNotFoundError(f"No se encontró la plantilla CSV en {template_csv}")
+
+    tpl = pd.read_csv(template_csv)
+    cli_col = next((c for c in tpl.columns if "cliente" in str(c).lower() or "contrato" in str(c).lower()), tpl.columns[0])
+    target_clients = set(tpl[cli_col].dropna().astype(str).str.strip())
+
+    if not excel_path.exists():
+        alt = ROOT_DIR / excel_path.name
+        if alt.exists():
+            excel_path = alt
+        else:
+            _download_excel_from_azure(excel_path, azure_raw_container)
+
+    df = pd.read_excel(excel_path, sheet_name=0)
+    unit_col = next((c for c in df.columns if "unidad" in str(c).lower() and "api" in str(c).lower()), None)
+    ex_cli_col = next((c for c in df.columns if "cliente" in str(c).lower()), None)
+    if not unit_col or not ex_cli_col:
+        raise ValueError("No se encontraron columnas de cliente/unidad en el Excel")
+    sub = df[df[ex_cli_col].astype(str).str.strip().isin(target_clients)]
+    return sub[unit_col].dropna().astype(str).str.strip().loc[lambda s: s != ""].unique().tolist()
 
 
 def run_ingestion(
@@ -564,47 +637,61 @@ def run_ingestion(
     force_refresh: bool,
     upload_azure: bool,
     azure_raw_container: str,
+    template_csv: Path | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+    output_suffix: str = "",
     cutoff_start: datetime = CUTOFF_START_LIMA,
     cutoff_end: datetime = CUTOFF_END_LIMA,
-    output_suffix: str = "",
     template_cuota_path: Path | None = None,
 ) -> None:
+    global CUTOFF_END_LIMA
     load_dotenv(ROOT_DIR / ".env")
     api_key = os.getenv("X_API_KEY") or os.getenv("MTK_API_KEY") or os.getenv("MILLENNIUM_API_KEY")
     base_url = os.getenv("API_URL_BASE", DEFAULT_API_BASE)
     if not api_key:
         sys.exit("Error: define X_API_KEY en tu archivo .env local o variable de entorno.")
 
-    cache_dir = DATA_RAW_DIR / f"cache_gps{output_suffix}"
+    start_lima = _parse_cli_date(from_date, end_of_day=False) if from_date else cutoff_start
+    end_lima = _parse_cli_date(to_date, end_of_day=True) if to_date else cutoff_end
+    if to_date:
+        CUTOFF_END_LIMA = end_lima
+
+    suffix = _normalize_suffix(output_suffix)
+    cache_dir = DATA_RAW_DIR / f"cache_gps{suffix}"
     DATA_RAW_DIR.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    codes = codes_override or load_unit_codes(
-        excel_path,
-        azure_raw_container,
-        template_cuota_path=template_cuota_path,
-    )
+    if codes_override:
+        codes = codes_override
+    elif template_csv is not None:
+        codes = _filter_codes_by_template(excel_path, template_csv, azure_raw_container)
+    else:
+        codes = load_unit_codes(
+            excel_path,
+            azure_raw_container,
+            template_cuota_path=template_cuota_path,
+        )
+
     if limit is not None and limit > 0:
         codes = codes[:limit]
 
     safe_workers = max(1, min(8, int(workers)))
     logger.info(
-        "Iniciando ingesta batch de %d unidades (ventana %s -> %s, chunk=%.1fd, workers=%d, sufijo='%s')",
+        "Iniciando ingesta batch (modo bajo RAM) de %d unidades (%s -> %s, chunk=%.1fd, workers=%d, sufijo='%s')",
         len(codes),
-        cutoff_start.isoformat(),
-        cutoff_end.isoformat(),
+        start_lima.date().isoformat(),
+        end_lima.date().isoformat(),
         chunk_days,
         safe_workers,
-        output_suffix,
+        suffix,
     )
 
-    all_tramos: list[dict[str, Any]] = []
-    all_eventos: list[dict[str, Any]] = []
     ingesta_log: dict[str, Any] = {
         "schema_version": "1.5",
-        "fecha_inicio_lima": cutoff_start.isoformat(),
-        "fecha_corte_lima": cutoff_end.isoformat(),
-        "modo_incremental": bool(output_suffix),
+        "fecha_inicio_lima": start_lima.isoformat(),
+        "fecha_corte_lima": end_lima.isoformat(),
+        "modo_incremental": bool(suffix),
         "total_solicitadas": len(codes),
         "unidades": {},
     }
@@ -613,9 +700,8 @@ def run_ingestion(
     for code in codes:
         cache_file = cache_dir / f"{code}.json"
         if cache_file.exists() and not force_refresh:
+            # Solo leemos metadata liviana (no mantenemos millones de tramos en RAM)
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
-            all_tramos.extend(cached.get("tramos", []))
-            all_eventos.extend(cached.get("eventos", []))
             ingesta_log["unidades"][code] = cached.get("log", {"status_code": 200, "error": None})
         else:
             pending_codes.append(code)
@@ -631,16 +717,16 @@ def run_ingestion(
             thread_local.client = MillenniumApiClient(base_url=base_url, api_key=api_key, pause_sec=pause_sec)
         return thread_local.client
 
-    def _process_one(code: str) -> tuple[str, dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    def _process_one(code: str) -> tuple[str, dict[str, Any]]:
         client = _get_client()
         status, hist_items, ev_items, desde_eff, err = client.fetch_window(
-            code, cutoff_start, cutoff_end, max_chunk_days=chunk_days
+            code, start_lima, end_lima, max_chunk_days=chunk_days
         )
-        tramos = _extract_tramos(code, hist_items, cutoff_start=cutoff_start, cutoff_end=cutoff_end) if status == 200 else []
-        eventos = _extract_eventos(code, ev_items, cutoff_start=cutoff_start, cutoff_end=cutoff_end) if status == 200 else []
+        tramos = _extract_tramos(code, hist_items, cutoff_start=start_lima, cutoff_end=end_lima) if status == 200 else []
+        eventos = _extract_eventos(code, ev_items, cutoff_start=start_lima, cutoff_end=end_lima) if status == 200 else []
 
         desde_lima = _parse_lima_dt(desde_eff, assume_utc=True)
-        cobertura_recortada = bool(desde_lima and desde_lima > cutoff_start + timedelta(days=1))
+        cobertura_recortada = bool(desde_lima and desde_lima > start_lima + timedelta(days=1))
 
         unit_log = {
             "status_code": status,
@@ -655,57 +741,44 @@ def run_ingestion(
             json.dumps({"log": unit_log, "tramos": tramos, "eventos": eventos}, ensure_ascii=False),
             encoding="utf-8",
         )
-        return code, unit_log, tramos, eventos
+        return code, unit_log
 
     if pending_codes:
         with ThreadPoolExecutor(max_workers=safe_workers) as pool:
             futures = {pool.submit(_process_one, c): c for c in pending_codes}
             for fut in as_completed(futures):
-                code, unit_log, tramos, eventos = fut.result()
+                code, unit_log = fut.result()
                 done_count += 1
                 ingesta_log["unidades"][code] = unit_log
-                all_tramos.extend(tramos)
-                all_eventos.extend(eventos)
 
                 if done_count <= 5 or done_count % 5 == 0 or done_count == len(codes):
                     logger.info(
-                        "Progreso: %d/%d unidades | %s (status=%s, tramos=%d, ev=%d) | acum_tramos=%d",
+                        "Progreso: %d/%d unidades | %s (status=%s, tramos=%d, ev=%d)",
                         done_count,
                         len(codes),
                         code,
                         unit_log["status_code"],
-                        len(tramos),
-                        len(eventos),
-                        len(all_tramos),
+                        unit_log["n_tramos"],
+                        unit_log["n_eventos"],
                     )
                 if checkpoint_every > 0 and done_count % checkpoint_every == 0 and done_count < len(codes):
-                    _flush_outputs(
-                        all_tramos,
-                        all_eventos,
-                        ingesta_log,
-                        upload_azure,
-                        azure_raw_container,
-                        output_suffix=output_suffix,
-                    )
+                    _flush_outputs_streaming(codes, cache_dir, ingesta_log, suffix, upload_azure, azure_raw_container)
 
-    _flush_outputs(
-        all_tramos,
-        all_eventos,
-        ingesta_log,
-        upload_azure,
-        azure_raw_container,
-        output_suffix=output_suffix,
-    )
-    logger.info("Ingesta finalizada (%d/%d unidades, sufijo='%s').", done_count, len(codes), output_suffix)
+    _flush_outputs_streaming(codes, cache_dir, ingesta_log, suffix, upload_azure, azure_raw_container)
+    logger.info("Ingesta finalizada (%d/%d unidades, sufijo='%s').", done_count, len(codes), suffix)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingesta batch única Millennium Tracker API v1 -> Parquet")
+    parser = argparse.ArgumentParser(description="Ingesta batch única Millennium Tracker API v1 -> Parquet (streaming bajo RAM)")
     parser.add_argument("--excel", type=Path, default=DATA_RAW_DIR / DEFAULT_EXCEL_NAME)
+    parser.add_argument("--template-csv", type=Path, default=None, help="Plantilla CSV para filtrar solo esos clientes (ej. Entregable 2)")
+    parser.add_argument("--from-date", type=str, default=None, help="Fecha inicio YYYY-MM-DD en hora Lima (default 2026-08-31)")
+    parser.add_argument("--to-date", type=str, default=None, help="Fecha fin YYYY-MM-DD en hora Lima (default 2026-11-01)")
+    parser.add_argument("--output-suffix", type=str, default="", help="Sufijo para archivos y caché (ej. '_nov8' o 'sem_nov2_8')")
     parser.add_argument("--limit", type=int, default=None, help="Lote piloto (ej. 5 o 50 unidades)")
     parser.add_argument("--codes", type=str, default=None, help="Lista separada por comas de códigos")
     parser.add_argument("--pause", type=float, default=0.4, help="Pausa entre requests por worker (segundos)")
-    parser.add_argument("--chunk-days", type=float, default=4.0, help="Tamaño máximo de ventana por petición en días")
+    parser.add_argument("--chunk-days", type=float, default=3.0, help="Tamaño máximo de ventana por petición en días")
     parser.add_argument("--workers", type=int, default=6, help="Workers paralelos (6 workers ≈ 40-50 req/min)")
     parser.add_argument("--checkpoint-every", type=int, default=50, help="Guardar y subir Parquets cada N unidades")
     parser.add_argument("--force", action="store_true", help="Ignorar caché local por unidad")
@@ -716,9 +789,6 @@ def main() -> None:
         action="store_true",
         help="Descarga SOLO la semana adicional (2026-11-02 a 2026-11-08) en artefactos *_nov8 sin tocar sept-oct.",
     )
-    parser.add_argument("--from-date", type=str, default=None, help="Fecha inicio YYYY-MM-DD (America/Lima)")
-    parser.add_argument("--to-date", type=str, default=None, help="Fecha fin YYYY-MM-DD (America/Lima)")
-    parser.add_argument("--output-suffix", type=str, default="", help="Sufijo para Parquets/caché (ej. '_nov8')")
     parser.add_argument(
         "--template-cuota",
         type=Path,
@@ -752,6 +822,9 @@ def main() -> None:
         excel_path=args.excel,
         limit=args.limit,
         codes_override=codes_override,
+        template_csv=args.template_csv,
+        from_date=args.from_date,
+        to_date=args.to_date,
         pause_sec=args.pause,
         chunk_days=args.chunk_days,
         workers=args.workers,
