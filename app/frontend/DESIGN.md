@@ -10,9 +10,8 @@ Este documento registra las decisiones visuales, de arquitectura y de experienci
   - Azul principal `#2563EB`, Celeste `#38BDF8`, Fondo celeste `#EFF6FF`, Azul profundo `#0F172A`, Fondo operativo `#F6F9FC`, Blanco `#FFFFFF`, Bordes `#E2E8F0`.
   - Colores semánticos (rojo, ámbar, verde, gris) reservados exclusivamente para estados reales de riesgo, fricción vial, protección o cobertura.
 - **Mascotas oficiales (sin recuadros ni bordes):**
-  - **Versión SVG 1:1 (`public/gosti-mascot.svg`):** convertida directamente desde `assets/Fantasma azul pixelado amigable.png` a una grilla vectorial `19×20` (`90` rectángulos con `shape-rendering="crispEdges"`) para favicon, navbar, sidebar y pantalla de Login.
+  - **Versión SVG 1:1 (`public/gosti-mascot.svg`):** convertida directamente desde `assets/Ícono pixelado de criatura azul sonriente.png` (`556×579`, `56` rectángulos con `shape-rendering="crispEdges"` y fondo 100% transparente en paleta `#4191FE` / `#1751D9` / `#0D2163`) para favicon, navbar, sidebar, pantalla de Login y hero/acompañante de la Landing Page.
   - **Versión Auto Pixel Art (`public/gosti-car.svg` + `src/components/GostiCarSprite.tsx`):** grilla vectorial `67×33` (`shape-rendering="crispEdges"`) que integra el sprite exacto de `gosti-mascot.svg` dentro de un descapotable pixel art en paleta slate/acero (`#475569` / `#334155` / `#94A3B8`) para el recorrido del footer en `#privacidad`.
-  - **Versión HD (`public/gosti-hero.png`):** recortada con transparencia limpia desde `assets/Fantasmita azul saludando.png` (`918×918`) para el hero principal y acompañante lateral de la Landing Page.
 
 ---
 
