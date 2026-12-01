@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowUpDown,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   FilterX,
   HelpCircle,
   Loader2,
@@ -25,6 +27,7 @@ import {
   formatPercent,
 } from "../utils/formatters";
 import { ClientActionRail } from "./ClientActionRail";
+import { InfoTooltip } from "./InfoTooltip";
 
 export type AgendaTab = "por_gestionar" | "para_luego" | "protegidos";
 
@@ -54,6 +57,7 @@ interface AgendaViewProps {
   trayectoError: string | null;
   resumen: ResumenModelo | null;
   fechaCorte: string;
+  isMockMode: boolean;
   savedForLater: string[];
   operatorName: string;
   onChangeFilters: (next: AgendaFiltersState) => void;
@@ -132,6 +136,7 @@ export function AgendaView({
   trayectoError,
   resumen,
   fechaCorte,
+  isMockMode,
   savedForLater,
   operatorName,
   onChangeFilters,
@@ -144,6 +149,9 @@ export function AgendaView({
   onGestionSaved,
   onRetry,
 }: AgendaViewProps) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<10 | 25 | 50>(10);
+
   const visibleItems = useMemo(() => {
     const filtered = items.filter((item) => {
       if (filters.tab === "para_luego" && !savedForLater.includes(item.id_contrato)) {
@@ -169,6 +177,22 @@ export function AgendaView({
       return (b.probabilidad_atraso ?? -1) - (a.probabilidad_atraso ?? -1);
     });
   }, [items, filters.prioridad, filters.tab, filters.sortBy, savedForLater]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filters, searchQuery, pageSize]);
+
+  const totalItems = visibleItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const pagedItems = useMemo(
+    () => visibleItems.slice(startIdx, startIdx + pageSize),
+    [visibleItems, startIdx, pageSize]
+  );
+
+  const hasNext = safePage < totalPages;
+  const hasPrev = safePage > 1;
 
   const hasActiveFilters =
     filters.carril !== "" ||
@@ -454,7 +478,7 @@ export function AgendaView({
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleItems.map((c) => {
+                    {pagedItems.map((c) => {
                       const isSelected = c.id_contrato === selectedId;
                       const semaforo = getContactSemaforoBadge(c);
                       return (
@@ -538,7 +562,7 @@ export function AgendaView({
               </div>
 
               <div className="mobile-cards">
-                {visibleItems.map((c) => {
+                {pagedItems.map((c) => {
                   const semaforo = getContactSemaforoBadge(c);
                   return (
                   <button
@@ -609,6 +633,65 @@ export function AgendaView({
                   </button>
                   );
                 })}
+              </div>
+
+              <div className="card table-pagination" aria-label="Paginación de contratos">
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span className="tabular-nums">
+                    Mostrando{" "}
+                    <strong>
+                      {startIdx + 1}–{Math.min(startIdx + pageSize, totalItems)}
+                    </strong>{" "}
+                    de <strong>{totalItems}</strong>
+                  </span>
+                  {isMockMode &&
+                    filters.tab === "por_gestionar" &&
+                    typeof resumen?.contratos_top_20 === "number" &&
+                    totalItems < resumen.contratos_top_20 && (
+                      <InfoTooltip
+                        align="left"
+                        title="Muestra de demostración"
+                        text={`En modo demostración se muestran ${totalItems} casos sintéticos representativos. Al cargar los archivos reales en data/serving/ podrás paginar los ${resumen.contratos_top_20} contratos del Top 20%.`}
+                      />
+                    )}
+                </div>
+
+                <div className="table-pagination-controls">
+                  <select
+                    className="select filter-select"
+                    aria-label="Filas por página"
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value) as 10 | 25 | 50)}
+                  >
+                    <option value={10}>10 / pág.</option>
+                    <option value={25}>25 / pág.</option>
+                    <option value={50}>50 / pág.</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!hasPrev}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} />
+                    <span>Anterior</span>
+                  </button>
+
+                  <span className="tabular-nums" style={{ padding: "0 4px", fontWeight: 600 }}>
+                    Página {safePage} de {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!hasNext}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    <span>Siguiente</span>
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
               </div>
             </>
           )}

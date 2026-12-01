@@ -426,6 +426,7 @@ export function App() {
           trayectoError={trayectoError}
           resumen={resumen}
           fechaCorte={fechaCorte}
+          isMockMode={health?.data_mode === "mock"}
           savedForLater={savedForLater}
           operatorName={profile.displayName}
           onChangeFilters={setFilters}
