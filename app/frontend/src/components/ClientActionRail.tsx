@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  Bookmark,
+  BookmarkCheck,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -44,10 +46,13 @@ interface ClientActionRailProps {
   detailLoading: boolean;
   detailError: string | null;
   fechaCorte: string;
+  operatorName: string;
+  isSavedForLater: boolean;
   showTrayecto: boolean;
   trayectoDias: 7 | 14;
   trayectoLoading: boolean;
   trayectoError: string | null;
+  onToggleSaveForLater: (idContrato: string) => void;
   onLoadTrayecto: (dias: 7 | 14) => void;
   onHideTrayecto: () => void;
   onGestionSaved: (idContrato: string, gestion: GestionHumana) => void;
@@ -113,10 +118,13 @@ export function ClientActionRail({
   detailLoading,
   detailError,
   fechaCorte,
+  operatorName,
+  isSavedForLater,
   showTrayecto,
   trayectoDias,
   trayectoLoading,
   trayectoError,
+  onToggleSaveForLater,
   onLoadTrayecto,
   onGestionSaved,
 }: ClientActionRailProps) {
@@ -127,11 +135,19 @@ export function ClientActionRail({
   const [estado, setEstado] = useState<EstadoGestion>("contactado");
   const [opcionRescate, setOpcionRescate] = useState("");
   const [nota, setNota] = useState("");
-  const [agente, setAgente] = useState(auth.getUser() ?? "Gestor Cobranzas");
+  const [agente, setAgente] = useState(
+    operatorName || auth.getUser() || "Gestor Cobranzas"
+  );
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!detalle?.gestion_humana?.agente && operatorName) {
+      setAgente(operatorName);
+    }
+  }, [operatorName, detalle?.id_contrato]);
 
   useEffect(() => {
     if (!detalle) return;
@@ -145,6 +161,8 @@ export function ClientActionRail({
     setNota(detalle.gestion_humana?.nota ?? "");
     if (detalle.gestion_humana?.agente) {
       setAgente(detalle.gestion_humana.agente);
+    } else if (operatorName) {
+      setAgente(operatorName);
     }
     setSuccessMsg(null);
     setErrorMsg(null);
@@ -346,46 +364,75 @@ export function ClientActionRail({
         </div>
       </div>
 
-      {/* Selector de pestañas de la segunda parte */}
+      {/* Selector de pestañas + Guardar para luego */}
       <div
-        className="segmented-control"
-        style={{ maxWidth: 480 }}
-        role="tablist"
-        aria-label="Detalle y gestión del contrato"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
       >
+        <div
+          className="segmented-control"
+          style={{ flex: "1 1 320px", maxWidth: 480 }}
+          role="tablist"
+          aria-label="Detalle y gestión del contrato"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "gestionar"}
+            className={`segmented-tab ${activeTab === "gestionar" ? "active" : ""}`}
+            onClick={() => setActiveTab("gestionar")}
+          >
+            Gestionar
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "actividad"}
+            className={`segmented-tab ${activeTab === "actividad" ? "active" : ""}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
+            }}
+            onClick={() => setActiveTab("actividad")}
+          >
+            <MapPin size={12} style={{ flexShrink: 0 }} />
+            <span>Actividad y Mapa</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "crm"}
+            className={`segmented-tab ${activeTab === "crm" ? "active" : ""}`}
+            onClick={() => setActiveTab("crm")}
+          >
+            CRM y Motivos
+          </button>
+        </div>
+
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === "gestionar"}
-          className={`segmented-tab ${activeTab === "gestionar" ? "active" : ""}`}
-          onClick={() => setActiveTab("gestionar")}
+          className={`btn btn-sm ${isSavedForLater ? "btn-primary" : "btn-secondary"}`}
+          aria-pressed={isSavedForLater}
+          onClick={() => onToggleSaveForLater(detalle.id_contrato)}
         >
-          Gestionar
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "actividad"}
-          className={`segmented-tab ${activeTab === "actividad" ? "active" : ""}`}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 4,
-          }}
-          onClick={() => setActiveTab("actividad")}
-        >
-          <MapPin size={12} style={{ flexShrink: 0 }} />
-          <span>Actividad y Mapa</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "crm"}
-          className={`segmented-tab ${activeTab === "crm" ? "active" : ""}`}
-          onClick={() => setActiveTab("crm")}
-        >
-          CRM y Motivos
+          {isSavedForLater ? (
+            <>
+              <BookmarkCheck size={14} />
+              <span>Guardado para luego</span>
+            </>
+          ) : (
+            <>
+              <Bookmark size={14} />
+              <span>Guardar para luego</span>
+            </>
+          )}
         </button>
       </div>
 
@@ -479,7 +526,7 @@ export function ClientActionRail({
                 <div className="alert-banner info" style={{ padding: "8px 10px" }}>
                   <Info size={15} style={{ flexShrink: 0, marginTop: 2 }} />
                   <div style={{ fontSize: 12 }}>
-                    <strong>Enfoque de conversación (anti-ghosting):</strong>{" "}
+                    <strong>Enfoque de contacto efectivo (evitar fatiga de cobranza):</strong>{" "}
                     {detalle.guia_servicios_millennium.palanca_anti_ghosting}
                   </div>
                 </div>
@@ -516,10 +563,6 @@ export function ClientActionRail({
                   No hay speech sugerido para este contrato.
                 </div>
               )}
-
-              <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                Datos de contacto del titular disponibles en CRM interno. Respeta la franja histórica sugerida al {fechaCorte}.
-              </div>
             </div>
 
             <div className="card" style={{ padding: 14 }}>
@@ -536,7 +579,7 @@ export function ClientActionRail({
                 Registrar gestión
               </h3>
               <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                Sesión local (no CRM)
+                Registro de sesión
               </span>
             </div>
 
@@ -684,7 +727,7 @@ export function ClientActionRail({
                   Recorrido histórico
                 </h3>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  Corte {fechaCorte} · bajo demanda · sin ubicación en vivo
+                  Trayecto al {fechaCorte}
                 </div>
               </div>
 
@@ -722,8 +765,7 @@ export function ClientActionRail({
                 <div className="alert-banner info" style={{ marginBottom: 8, padding: "7px 10px" }}>
                   <Clock size={14} style={{ flexShrink: 0, marginTop: 2 }} />
                   <span style={{ fontSize: 11.5 }}>
-                    <strong>Histórico (no en vivo).</strong> Corte:{" "}
-                    {detalle.trayecto_historico.fecha_corte ?? fechaCorte} ·{" "}
+                    <strong>Resumen de trayecto:</strong>{" "}
                     {detalle.trayecto_historico.puntos_incluidos ?? 0}/
                     {detalle.trayecto_historico.max_puntos ?? 1500} pts ·{" "}
                     {detalle.trayecto_historico.gps_spike_excluidos ?? 0}{" "}
@@ -965,10 +1007,6 @@ export function ClientActionRail({
                 </span>
               </div>
             </div>
-
-            <p style={{ margin: 0, fontSize: 11, color: "var(--text-muted)" }}>
-              La cobertura mide días válidos en el histórico al {fechaCorte}; no indica disponibilidad en vivo.
-            </p>
           </div>
           </div>
           </div>

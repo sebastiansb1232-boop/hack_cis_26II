@@ -266,7 +266,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 24px;
+  margin-top: 20px;
+}
+
+.sidebar-group-label {
+  padding: 4px 12px 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
 }
 
 .nav-item {
@@ -756,7 +765,7 @@ button {
 
 .triage-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -937,7 +946,8 @@ button {
     flex-shrink: 0;
   }
 
-  .sidebar-brand-note {
+  .sidebar-brand-note,
+  .sidebar-group-label {
     display: none;
   }
 
@@ -962,18 +972,24 @@ button {
     gap: 8px;
   }
 
+  .sidebar-top {
+    display: contents;
+  }
+
   .sidebar-nav {
     order: 3;
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     overflow-x: visible;
   }
 
   .nav-item {
     justify-content: center;
-    padding: 7px 6px;
+    flex: 1 1 auto;
+    width: auto;
+    padding: 7px 8px;
     font-size: 11.5px;
     gap: 5px;
     text-align: center;

@@ -208,7 +208,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </h1>
 
         <p className="landing-subtitle">
-          Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, elige el mejor momento para acompañar y evita el ghosting.
+          Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga de cobranza y evita el ghosting.
         </p>
 
         <div
@@ -295,9 +295,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <div className="landing-feature-icon">
               <Wifi size={18} color="#38BDF8" />
             </div>
-            <h3>2. Semáforo Anti-Ghosting y 3 Carriles</h3>
+            <h3>2. Semáforo de Contactabilidad y 3 Carriles</h3>
             <p>
-              Separa salud del activo, estrés de flujo y telemetría. Sugiere la franja histórica con menor fricción vial y el guion adecuado de contacto.
+              Separa salud del activo, estrés de flujo y telemetría. Identifica la franja histórica con menor fricción vial y el canal ideal para lograr contacto efectivo sin hostigamiento.
             </p>
           </article>
 

@@ -2,10 +2,10 @@ import { useMemo } from "react";
 import {
   AlertCircle,
   ArrowUpDown,
-  Clock,
+  Bookmark,
   FilterX,
+  HelpCircle,
   Loader2,
-  MessageSquare,
   Shield,
   Sparkles,
   Users,
@@ -26,7 +26,7 @@ import {
 } from "../utils/formatters";
 import { ClientActionRail } from "./ClientActionRail";
 
-export type AgendaTab = "prioridad_alta" | "solo_whatsapp" | "escudo";
+export type AgendaTab = "por_gestionar" | "para_luego" | "protegidos";
 
 export interface AgendaFiltersState {
   tab: AgendaTab;
@@ -54,9 +54,13 @@ interface AgendaViewProps {
   trayectoError: string | null;
   resumen: ResumenModelo | null;
   fechaCorte: string;
+  savedForLater: string[];
+  operatorName: string;
   onChangeFilters: (next: AgendaFiltersState) => void;
   onResetFilters: () => void;
   onSelectContract: (id: string) => void;
+  onToggleSaveForLater: (idContrato: string) => void;
+  onOpenAyuda: () => void;
   onLoadTrayecto: (dias: 7 | 14) => void;
   onHideTrayecto: () => void;
   onGestionSaved: (idContrato: string, gestion: GestionHumana) => void;
@@ -128,9 +132,13 @@ export function AgendaView({
   trayectoError,
   resumen,
   fechaCorte,
+  savedForLater,
+  operatorName,
   onChangeFilters,
   onResetFilters,
   onSelectContract,
+  onToggleSaveForLater,
+  onOpenAyuda,
   onLoadTrayecto,
   onHideTrayecto,
   onGestionSaved,
@@ -138,8 +146,11 @@ export function AgendaView({
 }: AgendaViewProps) {
   const visibleItems = useMemo(() => {
     const filtered = items.filter((item) => {
+      if (filters.tab === "para_luego" && !savedForLater.includes(item.id_contrato)) {
+        return false;
+      }
       if (filters.prioridad && item.prioridad !== filters.prioridad) return false;
-      if (filters.tab === "prioridad_alta" && !filters.prioridad) {
+      if (filters.tab === "por_gestionar" && !filters.prioridad) {
         if (item.prioridad !== "ALTA" && !item.en_top_20) return false;
       }
       return true;
@@ -157,7 +168,7 @@ export function AgendaView({
       }
       return (b.probabilidad_atraso ?? -1) - (a.probabilidad_atraso ?? -1);
     });
-  }, [items, filters.prioridad, filters.tab, filters.sortBy]);
+  }, [items, filters.prioridad, filters.tab, filters.sortBy, savedForLater]);
 
   const hasActiveFilters =
     filters.carril !== "" ||
@@ -166,7 +177,7 @@ export function AgendaView({
     filters.canal !== "" ||
     filters.soloInvisible ||
     searchQuery.trim() !== "" ||
-    filters.tab !== "prioridad_alta";
+    filters.tab !== "por_gestionar";
 
   const esc = resumen?.escudo_antifriccion;
   const totalProtegidos =
@@ -184,36 +195,37 @@ export function AgendaView({
       <div className="page-header" style={{ alignItems: "center", marginBottom: 10 }}>
         <h1 className="page-title">Agenda de trabajo</h1>
 
-        <div className="badge badge-blue" style={{ padding: "5px 10px", fontSize: 12 }}>
-          <Clock size={13} style={{ flexShrink: 0 }} />
-          <span>Franja histórica sugerida · corte {fechaCorte} (no es tiempo real)</span>
-        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={onOpenAyuda}
+          style={{ fontSize: 12.5 }}
+        >
+          <HelpCircle size={14} />
+          <span>¿Cómo se prioriza?</span>
+        </button>
       </div>
 
       <div className="workspace-split">
-        {/* Columna central: Triage rápido -> Filtros combinables -> Cola priorizada */}
+        {/* Parte 1: 3 bandejas claras -> Filtros combinables -> Cola priorizada */}
         <div className="workspace-main">
-          <div className="triage-strip" role="tablist" aria-label="Vistas rápidas de triage">
+          <div className="triage-strip" role="tablist" aria-label="Bandejas de trabajo">
             <button
               type="button"
               role="tab"
-              aria-selected={filters.tab === "prioridad_alta" && !filters.soloInvisible}
-              className={`triage-chip ${
-                filters.tab === "prioridad_alta" && !filters.soloInvisible ? "active" : ""
-              }`}
+              aria-selected={filters.tab === "por_gestionar"}
+              className={`triage-chip ${filters.tab === "por_gestionar" ? "active" : ""}`}
               onClick={() =>
                 onChangeFilters({
                   ...filters,
-                  tab: "prioridad_alta",
-                  soloInvisible: false,
-                  canal: "",
+                  tab: "por_gestionar",
                   prioridad: "",
                 })
               }
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                 <Users size={14} style={{ flexShrink: 0 }} />
-                <span>Prioridad alta</span>
+                <span>Por gestionar</span>
               </span>
               <span className="triage-chip-count">
                 {resumen?.contratos_top_20 ?? "—"}
@@ -223,56 +235,31 @@ export function AgendaView({
             <button
               type="button"
               role="tab"
-              aria-selected={filters.soloInvisible}
-              className={`triage-chip ${filters.soloInvisible ? "active" : ""}`}
+              aria-selected={filters.tab === "para_luego"}
+              className={`triage-chip ${filters.tab === "para_luego" ? "active" : ""}`}
               onClick={() =>
                 onChangeFilters({
                   ...filters,
-                  tab: "prioridad_alta",
-                  soloInvisible: !filters.soloInvisible,
-                  canal: "",
+                  tab: "para_luego",
                 })
               }
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <Sparkles size={14} style={{ flexShrink: 0 }} />
-                <span>Solo alerta GPS</span>
+                <Bookmark size={14} style={{ flexShrink: 0 }} />
+                <span>Para luego</span>
               </span>
-              <span className="triage-chip-count">
-                {resumen?.alertas_invisibles_gps ?? "Pend."}
-              </span>
+              <span className="triage-chip-count">{savedForLater.length}</span>
             </button>
 
             <button
               type="button"
               role="tab"
-              aria-selected={filters.tab === "solo_whatsapp"}
-              className={`triage-chip ${filters.tab === "solo_whatsapp" ? "active" : ""}`}
-              style={{ justifyContent: "center" }}
+              aria-selected={filters.tab === "protegidos"}
+              className={`triage-chip ${filters.tab === "protegidos" ? "active" : ""}`}
               onClick={() =>
                 onChangeFilters({
                   ...filters,
-                  tab: "solo_whatsapp",
-                  soloInvisible: false,
-                  canal: "WHATSAPP_CORTO_1_DIGITO",
-                })
-              }
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <MessageSquare size={14} style={{ flexShrink: 0 }} />
-                <span>Solo WhatsApp</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filters.tab === "escudo"}
-              className={`triage-chip ${filters.tab === "escudo" ? "active" : ""}`}
-              onClick={() =>
-                onChangeFilters({
-                  ...filters,
-                  tab: "escudo",
+                  tab: "protegidos",
                   soloInvisible: false,
                   canal: "",
                   franja: "",
@@ -282,7 +269,7 @@ export function AgendaView({
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                 <Shield size={14} style={{ flexShrink: 0 }} />
-                <span>Escudo</span>
+                <span>Protegidos</span>
               </span>
               <span className="triage-chip-count">
                 {totalProtegidos ?? "—"}
@@ -292,7 +279,7 @@ export function AgendaView({
 
           {/* Barra única de filtros sin duplicados */}
           <div className="card filters-bar">
-            {filters.tab !== "escudo" && (
+            {filters.tab !== "protegidos" && (
               <>
                 <select
                   className="select filter-select"
@@ -310,7 +297,20 @@ export function AgendaView({
 
                 <select
                   className="select filter-select"
-                  aria-label="Filtrar por franja histórica"
+                  aria-label="Filtrar por canal"
+                  value={filters.canal}
+                  onChange={(e) =>
+                    onChangeFilters({ ...filters, canal: e.target.value })
+                  }
+                >
+                  <option value="">Todos los canales</option>
+                  <option value="LLAMADA_PREVENTIVA">Llamada preventiva</option>
+                  <option value="WHATSAPP_CORTO_1_DIGITO">WhatsApp corto</option>
+                </select>
+
+                <select
+                  className="select filter-select"
+                  aria-label="Filtrar por franja de tu turno"
                   value={filters.franja}
                   onChange={(e) =>
                     onChangeFilters({ ...filters, franja: e.target.value })
@@ -321,22 +321,33 @@ export function AgendaView({
                   <option value="11:00-14:00">11:00–14:00</option>
                   <option value="14:00-17:00">14:00–17:00</option>
                   <option value="17:00-19:00">17:00–19:00</option>
-                  <option value="SIN_VENTANA_CONFIABLE">Sin ventana confiable</option>
+                  <option value="SIN_VENTANA_CONFIABLE">Sin ventana</option>
                 </select>
 
-                <select
-                  className="select filter-select"
-                  aria-label="Filtrar por prioridad"
-                  value={filters.prioridad}
-                  onChange={(e) =>
-                    onChangeFilters({ ...filters, prioridad: e.target.value })
+                <button
+                  type="button"
+                  aria-pressed={filters.soloInvisible}
+                  className={`tab-pill ${filters.soloInvisible ? "active" : ""}`}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    padding: "5px 10px",
+                    fontSize: 12,
+                  }}
+                  onClick={() =>
+                    onChangeFilters({
+                      ...filters,
+                      soloInvisible: !filters.soloInvisible,
+                    })
                   }
                 >
-                  <option value="">Prioridades</option>
-                  <option value="ALTA">Prioridad alta</option>
-                  <option value="MEDIA">Prioridad media</option>
-                  <option value="BAJA">Prioridad baja</option>
-                </select>
+                  <Sparkles size={12} />
+                  <span>Solo alerta GPS</span>
+                  {typeof resumen?.alertas_invisibles_gps === "number" && (
+                    <span className="tabular-nums">({resumen.alertas_invisibles_gps})</span>
+                  )}
+                </button>
               </>
             )}
 
@@ -356,8 +367,8 @@ export function AgendaView({
                   })
                 }
               >
-                <option value="probabilidad">Orden: Riesgo</option>
-                <option value="contactabilidad">Orden: Baja fricción + Riesgo</option>
+                <option value="probabilidad">Orden: Mayor riesgo</option>
+                <option value="contactabilidad">Orden: Mejor contactabilidad</option>
                 <option value="prioridad">Orden: Prioridad</option>
               </select>
 
@@ -374,11 +385,11 @@ export function AgendaView({
             </div>
           </div>
 
-          {filters.tab === "escudo" && (
+          {filters.tab === "protegidos" && (
             <div className="alert-banner info">
               <Shield size={16} style={{ flexShrink: 0, marginTop: 2 }} />
               <span style={{ fontSize: 13 }}>
-                <strong>Escudo Anti-Fricción:</strong> contratos protegidos por pago adelantado (total o solo semana 45) o falla técnica GPS al día.
+                <strong>Escudo Anti-Fricción:</strong> contratos protegidos por pago adelantado o soporte técnico GPS al día.
               </span>
             </div>
           )}
@@ -411,10 +422,14 @@ export function AgendaView({
           {!loading && !error && visibleItems.length === 0 && (
             <div className="card" style={{ padding: 28, textAlign: "center" }}>
               <p style={{ margin: 0, fontWeight: 600 }}>
-                No hay contratos que coincidan con estos filtros.
+                {filters.tab === "para_luego"
+                  ? "Aún no has guardado contratos para contactar luego."
+                  : "No hay contratos que coincidan con estos filtros."}
               </p>
               <p style={{ margin: "6px 0 12px", color: "var(--text-secondary)", fontSize: 13 }}>
-                Prueba borrando los filtros activos o cambiando de vista.
+                {filters.tab === "para_luego"
+                  ? "Usa el botón «Guardar para luego» en el expediente del contrato para retomar el contacto en su mejor franja."
+                  : "Prueba borrando los filtros activos o cambiando de vista."}
               </p>
               {hasActiveFilters && (
                 <button type="button" className="btn btn-secondary" onClick={onResetFilters}>
@@ -451,6 +466,13 @@ export function AgendaView({
                           <td>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <span style={{ fontWeight: 700 }}>{c.id_contrato}</span>
+                              {savedForLater.includes(c.id_contrato) && (
+                                <Bookmark
+                                  size={12}
+                                  color="var(--gosti-blue)"
+                                  aria-label="Guardado para luego"
+                                />
+                              )}
                               {c.alerta_invisible_gps && (
                                 <span
                                   className="badge badge-blue"
@@ -598,10 +620,15 @@ export function AgendaView({
           detailLoading={detailLoading}
           detailError={detailError}
           fechaCorte={fechaCorte}
+          operatorName={operatorName}
+          isSavedForLater={
+            selectedDetail ? savedForLater.includes(selectedDetail.id_contrato) : false
+          }
           showTrayecto={showTrayecto}
           trayectoDias={trayectoDias}
           trayectoLoading={trayectoLoading}
           trayectoError={trayectoError}
+          onToggleSaveForLater={onToggleSaveForLater}
           onLoadTrayecto={onLoadTrayecto}
           onHideTrayecto={onHideTrayecto}
           onGestionSaved={onGestionSaved}
