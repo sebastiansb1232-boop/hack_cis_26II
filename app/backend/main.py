@@ -10,6 +10,7 @@ Características:
 from __future__ import annotations
 
 import hmac
+from datetime import date, timedelta
 from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, Header, Query, Request
@@ -63,13 +64,41 @@ def _format_contract(
         if isinstance(trayecto, dict):
             safe_dias = max(1, min(14, int(dias)))
             if trayecto.get("disponible"):
-                result["trayecto_historico"] = {
-                    **trayecto,
-                    "dias_consultados": safe_dias,
-                }
+                filtered_trayecto = _filter_trayecto_by_dias(trayecto, safe_dias)
+                result["trayecto_historico"] = filtered_trayecto
             else:
                 result["trayecto_historico"] = {"disponible": False}
     return result
+
+
+def _filter_trayecto_by_dias(trayecto: dict[str, Any], dias: int) -> dict[str, Any]:
+    """Filtra segmentos y eventos del trayecto histórico al rango `dias` respecto al corte."""
+    corte_str = str(trayecto.get("rango_hasta") or trayecto.get("fecha_corte") or "").strip()
+    try:
+        corte_date = date.fromisoformat(corte_str[:10])
+    except ValueError:
+        return {**trayecto, "dias_consultados": dias}
+
+    desde_date = corte_date - timedelta(days=dias - 1)
+    desde_iso = desde_date.isoformat()
+
+    segmentos = [
+        s
+        for s in (trayecto.get("segmentos") or [])
+        if str(s.get("fecha", "")) >= desde_iso
+    ]
+    eventos = [
+        e
+        for e in (trayecto.get("eventos") or [])
+        if str(e.get("timestamp_lima", ""))[:10] >= desde_iso
+    ]
+    return {
+        **trayecto,
+        "dias_consultados": dias,
+        "rango_desde": desde_iso,
+        "segmentos": segmentos,
+        "eventos": eventos,
+    }
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -89,9 +118,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
     )
 
     @app.middleware("http")
@@ -130,6 +159,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         token = authorization.removeprefix("Bearer ").strip()
         if not hmac.compare_digest(token, cfg.demo_secret_token):
             raise ApiError(401, "UNAUTHORIZED", "Token inválido")
+
+    def require_admin(
+        _: None = Depends(require_auth),
+        x_admin_token: Optional[str] = Header(default=None),
+    ) -> None:
+        if cfg.admin_token:
+            if not x_admin_token or not hmac.compare_digest(x_admin_token, cfg.admin_token):
+                raise ApiError(403, "FORBIDDEN", "X-Admin-Token requerido o inválido")
 
     @app.get("/")
     def raiz():
@@ -270,15 +307,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             **record,
         }
 
-    @app.get("/api/v1/admin/status", dependencies=[Depends(require_auth)])
-    def admin_status():
+    @app.get("/api/v1/admin/status", dependencies=[Depends(require_admin)])
+    def admin_status(check_raw: bool = Query(False)):
         """Estado operativo de la caché y artefactos privados (sin exponer secretos ni PII)."""
-        return store.status_snapshot()
+        return store.status_snapshot(check_raw=check_raw)
 
-    @app.post("/api/v1/admin/reload", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/admin/reload", dependencies=[Depends(require_admin)])
     def recargar_datos():
         """Recarga los JSON desde disco o Azure Blob Storage sin reiniciar App Service."""
-        meta = store.reload()
+        try:
+            meta = store.reload()
+        except RuntimeError as exc:
+            raise ApiError(503, "RELOAD_FAILED", str(exc)) from exc
         return {"status": "reloaded", "schema_version": store.schema_version, **meta}
 
     return app

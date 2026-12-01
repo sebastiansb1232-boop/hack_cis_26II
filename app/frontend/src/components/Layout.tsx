@@ -3,8 +3,10 @@ import {
   BarChart3,
   Briefcase,
   CalendarClock,
+  HelpCircle,
   LogOut,
   Search,
+  Settings,
   User,
   Wifi,
   WifiOff,
@@ -13,7 +15,7 @@ import {
 import type { HealthResponse } from "../types/api";
 import { GostiLogo } from "./GostiLogo";
 
-export type NavSection = "agenda" | "cartera" | "resumen";
+export type NavSection = "agenda" | "cartera" | "resumen" | "ayuda" | "perfil";
 
 interface LayoutProps {
   activeSection: NavSection;
@@ -40,22 +42,28 @@ export function Layout({
   onLogout,
   children,
 }: LayoutProps) {
-  const navItems: Array<{ id: NavSection; label: string; icon: typeof CalendarClock }> = [
+  const operNav: Array<{ id: NavSection; label: string; icon: typeof CalendarClock }> = [
     { id: "agenda", label: "Agenda de trabajo", icon: CalendarClock },
     { id: "cartera", label: "Cartera de contratos", icon: Briefcase },
     { id: "resumen", label: "Resumen de cartera", icon: BarChart3 },
   ];
 
+  const accountNav: Array<{ id: NavSection; label: string; icon: typeof HelpCircle }> = [
+    { id: "ayuda", label: "Guía de uso", icon: HelpCircle },
+    { id: "perfil", label: "Mi perfil", icon: Settings },
+  ];
+
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Navegación principal">
-        <div>
+        <div className="sidebar-top">
           <div style={{ padding: "4px 6px" }}>
             <GostiLogo variant="light" size="sm" showDescriptor />
           </div>
 
-          <nav className="sidebar-nav">
-            {navItems.map((item) => {
+          <nav className="sidebar-nav" aria-label="Secciones de la consola">
+            <div className="sidebar-group-label">Operación</div>
+            {operNav.map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -64,7 +72,25 @@ export function Layout({
                   className={`nav-item ${activeSection === item.id ? "active" : ""}`}
                   onClick={() => onNavigate(item.id)}
                 >
-                  <Icon size={17} />
+                  <Icon size={17} style={{ flexShrink: 0 }} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+
+            <div className="sidebar-group-label" style={{ marginTop: 12 }}>
+              Soporte y cuenta
+            </div>
+            {accountNav.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-item ${activeSection === item.id ? "active" : ""}`}
+                  onClick={() => onNavigate(item.id)}
+                >
+                  <Icon size={17} style={{ flexShrink: 0 }} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -85,7 +111,7 @@ export function Layout({
             onClick={onLogout}
             style={{ color: "var(--danger-text)" }}
           >
-            <LogOut size={16} />
+            <LogOut size={16} style={{ flexShrink: 0 }} />
             <span>Salir</span>
           </button>
         </div>
@@ -136,19 +162,25 @@ export function Layout({
             ) : health ? (
               <span
                 className="badge badge-success"
-                title={`API conectada (${health.data_mode === "mock" ? "datos demo" : "datos reales"})`}
+                title={`Servicio conectado (${health.data_mode === "mock" ? "entorno de demostración" : "producción"})`}
               >
                 <Wifi size={13} />
-                Conectado · {health.data_mode === "mock" ? "Demo" : "Producción"}
+                En línea
               </span>
             ) : (
               <span className="badge badge-neutral">Verificando...</span>
             )}
 
-            <span className="badge badge-neutral" title="Usuario autenticado">
+            <button
+              type="button"
+              className="badge badge-neutral"
+              style={{ cursor: "pointer" }}
+              title="Configurar perfil del gestor"
+              onClick={() => onNavigate("perfil")}
+            >
               <User size={13} />
-              {username || "Gestor"}
-            </span>
+              <span>{username || "Gestor"}</span>
+            </button>
           </div>
         </header>
 

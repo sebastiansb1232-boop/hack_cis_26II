@@ -5,6 +5,7 @@ import {
   PROTECCION_META,
   formatPercent,
 } from "../utils/formatters";
+import { InfoTooltip } from "./InfoTooltip";
 
 interface CarteraViewProps {
   allAlertas: AlertaContrato[];
@@ -18,6 +19,27 @@ interface CarteraViewProps {
 
 const LANE_ORDER = ["SALUD_ACTIVO", "ESTRES_FLUJO", "TELEMETRIA_CONTROL"] as const;
 
+const LANE_STYLE: Record<
+  string,
+  { accentClass: string; dotClass: string; barColor: string }
+> = {
+  SALUD_ACTIVO: {
+    accentClass: "kpi-accent-red",
+    dotClass: "lane-salud",
+    barColor: "#DC2626",
+  },
+  ESTRES_FLUJO: {
+    accentClass: "kpi-accent-amber",
+    dotClass: "lane-estres",
+    barColor: "#D97706",
+  },
+  TELEMETRIA_CONTROL: {
+    accentClass: "kpi-accent-indigo",
+    dotClass: "lane-telemetria",
+    barColor: "#4F46E5",
+  },
+};
+
 export function CarteraView({
   allAlertas,
   protegidos,
@@ -27,12 +49,22 @@ export function CarteraView({
   onOpenEscudoInAgenda,
   onSelectContract,
 }: CarteraViewProps) {
-  function countLane(carril: string): number {
+  function countLane(carril: string): number | null {
     const fromResumen = resumen?.distribucion_carriles?.[carril];
     if (typeof fromResumen === "number") return fromResumen;
+    if (fromResumen === null) return null;
+    if (allAlertas.length === 0 && loading) return null;
     return allAlertas.filter((a) => !a.protegido && a.carril_triage === carril)
       .length;
   }
+
+  const laneCounts = LANE_ORDER.map((k) => countLane(k));
+  const totalTop20 =
+    typeof resumen?.contratos_top_20 === "number" && resumen.contratos_top_20 > 0
+      ? resumen.contratos_top_20
+      : laneCounts.every((v): v is number => typeof v === "number")
+      ? laneCounts.reduce((acc, v) => acc + v, 0)
+      : null;
 
   function countProtegidosByMotivo(motivo: string): number | null {
     if (motivo === "PREPAGADO_TOTAL") {
@@ -58,93 +90,122 @@ export function CarteraView({
 
   return (
     <section aria-label="Cartera de contratos y tres carriles">
-      <div className="page-header">
-        <div>
+      <div className="page-header" style={{ alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <h1 className="page-title">Cartera de contratos</h1>
-          <p className="page-subtitle">
-            Organización preventiva en tres carriles de gestión y un Escudo Anti-Fricción para evitar cobranza innecesaria.
-          </p>
+          <InfoTooltip
+            align="left"
+            title="Estructura de cartera"
+            text="Organización preventiva en tres carriles de gestión y Escudo Anti-Fricción para evitar cobranza innecesaria."
+          />
         </div>
       </div>
 
-      {/* Tres Carriles */}
-      <div className="lanes-grid" style={{ marginBottom: 22 }}>
+      {/* Tres Carriles limpios con descripciones en popover (i) */}
+      <div className="lanes-grid" style={{ marginBottom: 20 }}>
         {LANE_ORDER.map((laneKey) => {
           const meta = CARRIL_META[laneKey];
+          const styleMeta = LANE_STYLE[laneKey];
           const count = countLane(laneKey);
+          const pct =
+            typeof count === "number" && typeof totalTop20 === "number" && totalTop20 > 0
+              ? (count / totalTop20) * 100
+              : null;
+
           return (
             <article
               key={laneKey}
-              className="card"
+              className={`card ${styleMeta.accentClass}`}
               style={{
                 padding: 18,
                 display: "flex",
                 flexDirection: "column",
-                justifyContent: "space-between",
-                gap: 14,
+                gap: 12,
               }}
             >
-              <div>
-                <div
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <h2
                   style={{
+                    margin: 0,
+                    fontSize: 16,
+                    fontWeight: 700,
                     display: "flex",
-                    justifyContent: "space-between",
                     alignItems: "center",
-                    gap: 8,
-                    marginBottom: 8,
+                    gap: 6,
                   }}
                 >
-                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-                    {meta.titulo}
-                  </h2>
-                  <span className="badge badge-blue" style={{ flexShrink: 0 }}>
-                    {loading && typeof resumen?.distribucion_carriles?.[laneKey] !== "number"
+                  <span className={`lane-dot ${styleMeta.dotClass}`} aria-hidden="true" />
+                  <span>{meta.titulo}</span>
+                  <InfoTooltip
+                    align="left"
+                    title={meta.titulo}
+                    text={meta.descripcion}
+                  />
+                </h2>
+                <span className="badge badge-neutral tabular-nums" style={{ flexShrink: 0 }}>
+                  {count === null
+                    ? loading
                       ? "Cargando..."
-                      : `${count} priorizados`}
-                  </span>
-                </div>
+                      : "Sin dato"
+                    : pct !== null
+                    ? `${count} · ${pct.toFixed(1)}%`
+                    : `${count} priorizados`}
+                </span>
+              </div>
 
-                <p
+              <div className="bar-track" aria-hidden="true">
+                <div
+                  className="bar-fill"
                   style={{
-                    margin: "0 0 12px",
-                    fontSize: 13,
-                    color: "var(--text-secondary)",
+                    width: pct !== null ? `${Math.min(100, Math.max(4, pct))}%` : "0%",
+                    backgroundColor: styleMeta.barColor,
                   }}
-                >
-                  {meta.descripcion}
-                </p>
+                />
+              </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {meta.arquetipos.map((arq) => (
-                    <div
-                      key={arq.id}
-                      style={{
-                        padding: 10,
-                        borderRadius: "var(--radius-sm)",
-                        backgroundColor: "#F8FAFC",
-                        border: "1px solid var(--gosti-border)",
-                      }}
-                    >
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>
-                        {arq.titulo}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text-secondary)",
-                          marginTop: 2,
-                        }}
-                      >
-                        {arq.detalle}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  flex: 1,
+                }}
+              >
+                {meta.arquetipos.map((arq) => (
+                  <div
+                    key={arq.id}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "var(--radius-sm)",
+                      backgroundColor: "#F8FAFC",
+                      border: "1px solid var(--gosti-border)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{arq.titulo}</span>
+                    <InfoTooltip
+                      align="right"
+                      title={arq.titulo}
+                      text={arq.detalle}
+                    />
+                  </div>
+                ))}
               </div>
 
               <button
                 type="button"
                 className="btn btn-secondary"
+                style={{ marginTop: "auto" }}
                 onClick={() => onOpenLaneInAgenda(laneKey)}
               >
                 Ver contratos de este carril
@@ -155,9 +216,9 @@ export function CarteraView({
         })}
       </div>
 
-      {/* Escudo Anti-Fricción (vista propia dentro de la cartera) */}
+      {/* Escudo Anti-Fricción */}
       <section
-        className="card"
+        className="card kpi-accent-emerald"
         style={{ padding: 20 }}
         aria-label="Escudo Anti-Fricción"
       >
@@ -165,34 +226,29 @@ export function CarteraView({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "flex-start",
-            gap: 12,
-            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 16,
             marginBottom: 14,
+            flexWrap: "wrap",
           }}
         >
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Shield size={18} color="var(--gosti-blue)" />
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
-                Escudo Anti-Fricción
-              </h2>
-              <span className="badge badge-success">Protección operativa</span>
-            </div>
-            <p
-              style={{
-                margin: "4px 0 0",
-                fontSize: 13,
-                color: "var(--text-secondary)",
-              }}
-            >
-              No es una cuarta categoría de riesgo: agrupa contratos protegidos de cobranza agresiva por pagos adelantados o falla técnica GPS al día.
-            </p>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Shield size={18} color="#059669" />
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
+              Escudo Anti-Fricción
+            </h2>
+            <span className="badge badge-success">Protección operativa</span>
+            <InfoTooltip
+              align="left"
+              title="Escudo Anti-Fricción"
+              text="Agrupa contratos protegidos de cobranza agresiva por pagos adelantados o falla técnica GPS al día."
+            />
           </div>
 
           <button
             type="button"
             className="btn btn-secondary btn-sm"
+            style={{ flexShrink: 0 }}
             onClick={onOpenEscudoInAgenda}
           >
             Abrir en Agenda
@@ -214,32 +270,27 @@ export function CarteraView({
               <div
                 key={motivo}
                 style={{
-                  padding: 12,
+                  padding: "11px 12px",
                   borderRadius: "var(--radius-sm)",
                   backgroundColor: "var(--gosti-sky-bg)",
                   border: "1px solid #BFDBFE",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 8,
-                    marginBottom: 4,
-                  }}
-                >
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 5, minWidth: 0 }}>
                   <strong style={{ fontSize: 13 }}>{info.titulo}</strong>
-                  <span className="badge badge-blue">
-                    {total === null ? "Sin dato" : `${total} contratos`}
-                  </span>
+                  <InfoTooltip
+                    align="left"
+                    title={info.titulo}
+                    text={`${info.alcance} Acción: ${info.accion}`}
+                  />
                 </div>
-                <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--text-primary)" }}>
-                  {info.alcance}
-                </p>
-                <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)" }}>
-                  <strong>Acción:</strong> {info.accion}
-                </p>
+                <span className="badge badge-blue tabular-nums" style={{ flexShrink: 0 }}>
+                  {total === null ? "Sin dato" : `${total}`}
+                </span>
               </div>
             );
           })}
@@ -281,9 +332,9 @@ export function CarteraView({
                           ? "Cubre solo semana 45 (semana 46 sigue activa)"
                           : p.motivo_proteccion === "PREPAGADO_TOTAL"
                           ? "Cubre ambas cuotas (2–15 nov)"
-                          : "Al día en pagos · derivar a soporte técnico GPS"}
+                          : "Al día en pagos · soporte técnico GPS"}
                       </td>
-                      <td style={{ fontWeight: 600 }}>
+                      <td className="tabular-nums" style={{ fontWeight: 600 }}>
                         {formatPercent(p.probabilidad_atraso, 0, "Sin dato")}
                       </td>
                     </tr>

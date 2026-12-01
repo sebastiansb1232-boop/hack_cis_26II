@@ -9,18 +9,24 @@ import {
   Wifi,
 } from "lucide-react";
 import { FlickerGrid } from "./FlickerGrid";
+import { GostiCarSprite } from "./GostiCarSprite";
 import { GostiLogo } from "./GostiLogo";
 
 interface LandingViewProps {
   onEnterLogin: () => void;
 }
 
-type LandingSectionId = "inicio" | "como-funciona" | "privacidad";
+type LandingSectionId = "inicio" | "como-funciona" | "privacidad" | "cierre";
 
-const SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
+const NAV_SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
   { id: "inicio", label: "Inicio" },
   { id: "como-funciona", label: "Cómo funciona" },
   { id: "privacidad", label: "Privacidad" },
+];
+
+const SCROLLSPY_SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
+  ...NAV_SECTIONS,
+  { id: "cierre", label: "Cierre" },
 ];
 
 export function LandingView({ onEnterLogin }: LandingViewProps) {
@@ -29,29 +35,40 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const heroImgRef = useRef<HTMLImageElement | null>(null);
-  const companionImgRef = useRef<HTMLImageElement | null>(null);
-  const footerImgRef = useRef<HTMLImageElement | null>(null);
+  const companionLeftRef = useRef<HTMLImageElement | null>(null);
+  const companionRightRef = useRef<HTMLImageElement | null>(null);
+  const footerImgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     let rafId = 0;
+    let lastX = "";
+    let lastY = "";
+    let lastR = "";
+
+    const setVar = (el: HTMLDivElement, name: string, val: string, prev: string) => {
+      if (val !== prev) el.style.setProperty(name, val);
+      return val;
+    };
+
     const syncTrailToActiveGosti = () => {
       const backdrop = backdropRef.current;
       const target =
         activeSection === "inicio"
           ? heroImgRef.current
           : activeSection === "como-funciona"
-          ? companionImgRef.current
+          ? companionLeftRef.current
+          : activeSection === "privacidad"
+          ? companionRightRef.current
           : footerImgRef.current;
 
-      if (backdrop && target) {
-        const rect = target.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          const radius = Math.max(85, Math.round(rect.width * 2.4));
-          backdrop.style.setProperty("--gosti-x", `${cx.toFixed(1)}px`);
-          backdrop.style.setProperty("--gosti-y", `${cy.toFixed(1)}px`);
-          backdrop.style.setProperty("--gosti-r", `${radius}px`);
+      if (backdrop) {
+        const rect = target?.getBoundingClientRect();
+        if (rect && rect.width > 0 && rect.height > 0) {
+          lastX = setVar(backdrop, "--gosti-x", `${(rect.left + rect.width / 2).toFixed(1)}px`, lastX);
+          lastY = setVar(backdrop, "--gosti-y", `${(rect.top + rect.height / 2).toFixed(1)}px`, lastY);
+          lastR = setVar(backdrop, "--gosti-r", `${Math.max(85, Math.round(rect.width * 2.4))}px`, lastR);
+        } else {
+          lastR = setVar(backdrop, "--gosti-r", "0px", lastR);
         }
       }
       rafId = window.requestAnimationFrame(syncTrailToActiveGosti);
@@ -66,13 +83,13 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         window.innerHeight + window.scrollY >=
         document.documentElement.scrollHeight - 36;
       if (atBottom) {
-        setActiveSection("privacidad");
+        setActiveSection("cierre");
         return;
       }
 
       const threshold = window.innerHeight * 0.42;
       let current: LandingSectionId = "inicio";
-      for (const sec of SECTIONS) {
+      for (const sec of SCROLLSPY_SECTIONS) {
         const el = document.getElementById(sec.id);
         if (el && el.getBoundingClientRect().top <= threshold) {
           current = sec.id;
@@ -137,7 +154,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </a>
 
         <nav className="landing-links" aria-label="Navegación de inicio">
-          {SECTIONS.map((sec) => (
+          {NAV_SECTIONS.map((sec) => (
             <a
               key={sec.id}
               href={`#${sec.id}`}
@@ -166,7 +183,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       {/* Scrollspy lateral derecho estilo Kandace */}
       <aside className="landing-scrollspy" aria-label="Indicador de sección">
-        {SECTIONS.map((sec) => {
+        {SCROLLSPY_SECTIONS.map((sec) => {
           const isActive = activeSection === sec.id;
           return (
             <button
@@ -199,7 +216,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </h1>
 
         <p className="landing-subtitle">
-          Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, elige el mejor momento para acompañar y evita el ghosting.
+          Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga de cobranza y evita el ghosting.
         </p>
 
         <div
@@ -235,7 +252,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </main>
 
-      {/* Gosti acompañante únicamente en #como-funciona (en #privacidad aparece el Gosti del footer) */}
+      {/* Gosti acompañante alternado ("viene y va"): izquierda en #como-funciona, derecha en #privacidad */}
       <div
         className={`gosti-companion gosti-companion-left ${
           activeSection === "como-funciona" ? "is-active" : ""
@@ -243,11 +260,27 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         aria-hidden="true"
       >
         <img
-          ref={companionImgRef}
+          ref={companionLeftRef}
           src="/gosti-hero.png"
           alt=""
           className="gosti-companion-img"
         />
+      </div>
+
+      <div
+        className={`gosti-companion gosti-companion-right ${
+          activeSection === "privacidad" ? "is-active" : ""
+        }`}
+        aria-hidden="true"
+      >
+        <div style={{ transform: "scaleX(-1)" }}>
+          <img
+            ref={companionRightRef}
+            src="/gosti-hero.png"
+            alt=""
+            className="gosti-companion-img"
+          />
+        </div>
       </div>
 
       <section
@@ -286,9 +319,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <div className="landing-feature-icon">
               <Wifi size={18} color="#38BDF8" />
             </div>
-            <h3>2. Semáforo Anti-Ghosting y 3 Carriles</h3>
+            <h3>2. Semáforo de Contactabilidad y 3 Carriles</h3>
             <p>
-              Separa salud del activo, estrés de flujo y telemetría. Sugiere la franja histórica con menor fricción vial y el guion adecuado de contacto.
+              Separa salud del activo, estrés de flujo y telemetría. Identifica la franja histórica con menor fricción vial y el canal ideal para lograr contacto efectivo sin hostigamiento.
             </p>
           </article>
 
@@ -311,10 +344,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       <section
         id="privacidad"
-        className={`landing-section landing-section-full landing-focus-block ${
+        className={`landing-section landing-section-full landing-privacy-section landing-focus-block ${
           activeSection === "privacidad" ? "is-focused" : "is-dimmed"
         }`}
-        style={{ paddingBottom: 40 }}
       >
         <div
           data-reveal-id="privacy"
@@ -336,19 +368,58 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         </div>
       </section>
 
-      {/* Gosti pixel art en el footer: solo visible cuando #privacidad está en foco (1 Gosti a la vez) */}
+      <section
+        id="cierre"
+        className={`landing-section landing-closing landing-focus-block ${
+          activeSection === "cierre" ? "is-focused" : "is-dimmed"
+        }`}
+      >
+        <h2
+          data-reveal-id="closing"
+          className={`landing-closing-title reveal-card reveal-up ${
+            revealed["closing"] ? "is-visible" : ""
+          }`}
+        >
+          <span>Anticipa el riesgo.</span>
+          <br />
+          <span className="landing-title-accent">Acompaña a tiempo.</span>
+        </h2>
+        <p
+          data-reveal-id="closing-sub"
+          className={`landing-closing-sub reveal-card reveal-up ${
+            revealed["closing-sub"] ? "is-visible" : ""
+          }`}
+        >
+          Priorización preventiva y contacto humano para cuidar cada unidad y cada cuota.
+        </p>
+        <div
+          data-reveal-id="closing-cta"
+          className={`landing-closing-actions reveal-card reveal-up ${
+            revealed["closing-cta"] ? "is-visible" : ""
+          }`}
+        >
+          <button
+            type="button"
+            className="landing-btn-primary landing-btn-lg"
+            onClick={onEnterLogin}
+          >
+            <span>Ingresar a Gosti</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      </section>
+
+      {/* Gosti en su carrito sobre el footer: solo visible cuando #cierre está en foco (1 Gosti a la vez) */}
       <div
         className={`landing-footer-track ${
-          activeSection === "privacidad" ? "is-active" : ""
+          activeSection === "cierre" ? "is-active" : ""
         }`}
         aria-hidden="true"
       >
         <div className="landing-footer-walker-wrap">
           <span className="gosti-thought-bubble">...</span>
-          <img
+          <GostiCarSprite
             ref={footerImgRef}
-            src="/gosti-mascot.svg"
-            alt=""
             className="landing-footer-walker"
           />
         </div>
@@ -356,12 +427,18 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       <footer className="landing-footer">
         <div className="landing-footer-inner">
-          <span>
+          <div className="landing-footer-brand">
             <strong>Gosti</strong> · Anticipa el riesgo. Acompaña a tiempo.
-          </span>
-          <span>
-            Desarrollado por <strong>El Dorado y Asociados</strong> · HACK[CIS] UNI 2026 · Reto Millennium
-          </span>
+          </div>
+          <div className="landing-footer-meta">
+            <span>
+              Desarrollado por <strong>El Dorado y Asociados</strong>
+            </span>
+            <span className="landing-footer-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>HACK[CIS] UNI 2026 · Reto Millennium</span>
+          </div>
         </div>
       </footer>
     </div>

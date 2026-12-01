@@ -262,7 +262,87 @@
         }
       ],
       "trayecto_historico": {
-        "disponible": false
+        "disponible": true,
+        "fecha_corte": "2026-11-01",
+        "dias_consultados": 7,
+        "rango_desde": "2026-10-26",
+        "rango_hasta": "2026-11-01",
+        "puntos_incluidos": 940,
+        "max_puntos": 1500,
+        "gps_spike_excluidos": 2,
+        "nota_privacidad": "Recorrido histórico sin coordenadas exactas ni direcciones. Segmentos separados por silencio GPS no se unen.",
+        "segmentos": [
+          {
+            "id": "SEG-104-1",
+            "fecha": "2026-10-26",
+            "hora_inicio": "07:20",
+            "hora_fin": "12:05",
+            "tipo": "drive",
+            "distancia_km": 68.4,
+            "duracion_min": 285,
+            "velocidad_prom_kmh": 24.8,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0464, -77.0428],
+              [-12.0542, -77.0381],
+              [-12.0635, -77.0319],
+              [-12.0718, -77.0246]
+            ]
+          },
+          {
+            "id": "SEG-104-2",
+            "fecha": "2026-10-28",
+            "hora_inicio": "15:10",
+            "hora_fin": "16:40",
+            "tipo": "drive",
+            "distancia_km": 22.1,
+            "duracion_min": 90,
+            "velocidad_prom_kmh": 19.6,
+            "unido_tras_silencio": true,
+            "puntos": [
+              [-12.0792, -77.0185],
+              [-12.0861, -77.0112],
+              [-12.0928, -77.0054]
+            ]
+          },
+          {
+            "id": "SEG-104-3",
+            "fecha": "2026-10-29",
+            "hora_inicio": "08:00",
+            "hora_fin": "20:00",
+            "tipo": "stop",
+            "distancia_km": 0,
+            "duracion_min": 720,
+            "velocidad_prom_kmh": 0,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0928, -77.0054]
+            ]
+          }
+        ],
+        "eventos": [
+          {
+            "id": "EVT-104-1",
+            "timestamp_lima": "2026-10-26 12:06",
+            "type": "zone_in",
+            "etiqueta": "Ingreso a zona operativa registrada (zone_in)",
+            "posicion": [-12.0718, -77.0246]
+          },
+          {
+            "id": "EVT-104-2",
+            "timestamp_lima": "2026-10-28 16:42",
+            "type": "custom",
+            "etiqueta": "Alerta de impacto registrada (Crash Detection)",
+            "posicion": [-12.0928, -77.0054]
+          },
+          {
+            "id": "EVT-104-3",
+            "timestamp_lima": "2026-10-29 10:15",
+            "type": "stop_duration",
+            "etiqueta": "Parada prolongada continua (>48h acumuladas)",
+            "posicion": [-12.0928, -77.0054]
+          }
+        ]
       }
     },
     {
@@ -474,7 +554,65 @@
         }
       ],
       "trayecto_historico": {
-        "disponible": false
+        "disponible": true,
+        "fecha_corte": "2026-11-01",
+        "dias_consultados": 7,
+        "rango_desde": "2026-10-26",
+        "rango_hasta": "2026-11-01",
+        "puntos_incluidos": 815,
+        "max_puntos": 1500,
+        "gps_spike_excluidos": 1,
+        "nota_privacidad": "Recorrido histórico sin coordenadas exactas ni direcciones. Segmentos separados por silencio GPS no se unen.",
+        "segmentos": [
+          {
+            "id": "SEG-355-1",
+            "fecha": "2026-10-27",
+            "hora_inicio": "06:40",
+            "hora_fin": "10:50",
+            "tipo": "drive",
+            "distancia_km": 52.3,
+            "duracion_min": 250,
+            "velocidad_prom_kmh": 21.4,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0214, -77.0581],
+              [-12.0308, -77.0522],
+              [-12.0419, -77.0468]
+            ]
+          },
+          {
+            "id": "SEG-355-2",
+            "fecha": "2026-10-30",
+            "hora_inicio": "13:15",
+            "hora_fin": "17:20",
+            "tipo": "drive",
+            "distancia_km": 39.8,
+            "duracion_min": 245,
+            "velocidad_prom_kmh": 17.8,
+            "unido_tras_silencio": true,
+            "puntos": [
+              [-12.0485, -77.0612],
+              [-12.0554, -77.0549],
+              [-12.0618, -77.0472]
+            ]
+          }
+        ],
+        "eventos": [
+          {
+            "id": "EVT-355-1",
+            "timestamp_lima": "2026-10-27 10:52",
+            "type": "zone_out",
+            "etiqueta": "Salida de zona operativa registrada (zone_out)",
+            "posicion": [-12.0419, -77.0468]
+          },
+          {
+            "id": "EVT-355-2",
+            "timestamp_lima": "2026-10-31 09:00",
+            "type": "stop_duration",
+            "etiqueta": "Parada prolongada continua (42 h)",
+            "posicion": [-12.0618, -77.0472]
+          }
+        ]
       }
     },
     {
@@ -628,7 +766,56 @@
         }
       ],
       "trayecto_historico": {
-        "disponible": false
+        "disponible": true,
+        "fecha_corte": "2026-11-01",
+        "dias_consultados": 7,
+        "rango_desde": "2026-10-26",
+        "rango_hasta": "2026-11-01",
+        "puntos_incluidos": 320,
+        "max_puntos": 1500,
+        "gps_spike_excluidos": 0,
+        "nota_privacidad": "Recorrido histórico sin coordenadas exactas ni direcciones.",
+        "segmentos": [
+          {
+            "id": "SEG-489-1",
+            "fecha": "2026-10-26",
+            "hora_inicio": "09:10",
+            "hora_fin": "10:25",
+            "tipo": "drive",
+            "distancia_km": 14.5,
+            "duracion_min": 75,
+            "velocidad_prom_kmh": 18.0,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.1045, -77.0182],
+              [-12.1112, -77.0124],
+              [-12.1178, -77.0079]
+            ]
+          },
+          {
+            "id": "SEG-489-2",
+            "fecha": "2026-10-27",
+            "hora_inicio": "08:00",
+            "hora_fin": "23:00",
+            "tipo": "stop",
+            "distancia_km": 0,
+            "duracion_min": 900,
+            "velocidad_prom_kmh": 0,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.1178, -77.0079]
+            ]
+          }
+        ],
+        "eventos": [
+          {
+            "id": "EVT-489-1",
+            "timestamp_lima": "2026-10-26 10:30",
+            "type": "stop_duration",
+            "etiqueta": "Detención tras bloqueo activo (96 h acumuladas)",
+            "posicion": [-12.1178, -77.0079]
+          }
+        ]
       }
     },
     {
@@ -704,7 +891,58 @@
         }
       ],
       "trayecto_historico": {
-        "disponible": false
+        "disponible": true,
+        "fecha_corte": "2026-11-01",
+        "dias_consultados": 7,
+        "rango_desde": "2026-10-26",
+        "rango_hasta": "2026-11-01",
+        "puntos_incluidos": 1050,
+        "max_puntos": 1500,
+        "gps_spike_excluidos": 1,
+        "nota_privacidad": "Recorrido histórico sin coordenadas exactas ni direcciones.",
+        "segmentos": [
+          {
+            "id": "SEG-520-1",
+            "fecha": "2026-10-28",
+            "hora_inicio": "07:05",
+            "hora_fin": "11:45",
+            "tipo": "drive",
+            "distancia_km": 74.0,
+            "duracion_min": 280,
+            "velocidad_prom_kmh": 25.1,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-11.9885, -77.0612],
+              [-11.9992, -77.0558],
+              [-12.0125, -77.0494]
+            ]
+          },
+          {
+            "id": "SEG-520-2",
+            "fecha": "2026-10-30",
+            "hora_inicio": "14:00",
+            "hora_fin": "18:10",
+            "tipo": "drive",
+            "distancia_km": 61.2,
+            "duracion_min": 250,
+            "velocidad_prom_kmh": 23.4,
+            "unido_tras_silencio": false,
+            "puntos": [
+              [-12.0125, -77.0494],
+              [-12.0258, -77.0421],
+              [-12.0384, -77.0366]
+            ]
+          }
+        ],
+        "eventos": [
+          {
+            "id": "EVT-520-1",
+            "timestamp_lima": "2026-10-29 19:20",
+            "type": "custom",
+            "etiqueta": "Alerta de batería externa baja en la unidad",
+            "posicion": [-12.0125, -77.0494]
+          }
+        ]
       }
     },
     {

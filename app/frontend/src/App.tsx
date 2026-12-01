@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, auth } from "./api/client";
 import { AgendaView, type AgendaFiltersState } from "./components/AgendaView";
+import { AyudaView } from "./components/AyudaView";
 import { CarteraView } from "./components/CarteraView";
 import { Layout, type NavSection } from "./components/Layout";
 import { LandingView } from "./components/LandingView";
 import { LoginView } from "./components/LoginView";
+import { PerfilView, type OperatorProfile } from "./components/PerfilView";
 import { ResumenView } from "./components/ResumenView";
 import type {
   AlertaContrato,
@@ -15,7 +17,7 @@ import type {
 } from "./types/api";
 
 const DEFAULT_FILTERS: AgendaFiltersState = {
-  tab: "prioridad_alta",
+  tab: "por_gestionar",
   carril: "",
   prioridad: "",
   franja: "",
@@ -24,19 +26,103 @@ const DEFAULT_FILTERS: AgendaFiltersState = {
   sortBy: "probabilidad",
 };
 
+function loadInitialProfile(): OperatorProfile {
+  const fallbackName = auth.getUser() ?? "Gestor Cobranzas";
+  try {
+    const raw = window.localStorage.getItem("gosti_operator_profile");
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<OperatorProfile>;
+      return {
+        displayName:
+          typeof parsed.displayName === "string" && parsed.displayName.trim()
+            ? parsed.displayName
+            : fallbackName,
+        roleTitle:
+          typeof parsed.roleTitle === "string" && parsed.roleTitle.trim()
+            ? parsed.roleTitle
+            : "Gestor de Cobranzas Preventivas",
+        defaultShift:
+          typeof parsed.defaultShift === "string" ? parsed.defaultShift : "",
+        defaultSort:
+          parsed.defaultSort === "contactabilidad" || parsed.defaultSort === "prioridad"
+            ? parsed.defaultSort
+            : "probabilidad",
+      };
+    }
+  } catch {
+    // Usar perfil por defecto si localStorage no está disponible
+  }
+  return {
+    displayName: fallbackName,
+    roleTitle: "Gestor de Cobranzas Preventivas",
+    defaultShift: "",
+    defaultSort: "probabilidad",
+  };
+}
+
 export function App() {
   const [token, setToken] = useState<string | null>(() => auth.getToken());
   const [showLogin, setShowLogin] = useState(false);
+  const [viewTransition, setViewTransition] = useState<"idle" | "to-login" | "to-landing">("idle");
+  const transitionTimerRef = useRef<number | null>(null);
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
   const [section, setSection] = useState<NavSection>("agenda");
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+    };
+  }, []);
+
+  function transitionToLogin() {
+    if (viewTransition !== "idle") return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      setShowLogin(true);
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    setViewTransition("to-login");
+    transitionTimerRef.current = window.setTimeout(() => {
+      setShowLogin(true);
+      setViewTransition("idle");
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 240);
+  }
+
+  function transitionToLanding() {
+    if (viewTransition !== "idle") return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      setSessionMessage(null);
+      setShowLogin(false);
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    setViewTransition("to-landing");
+    transitionTimerRef.current = window.setTimeout(() => {
+      setSessionMessage(null);
+      setShowLogin(false);
+      setViewTransition("idle");
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 210);
+  }
 
   // Header & health
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [profile, setProfile] = useState<OperatorProfile>(() => loadInitialProfile());
+
   // Agenda
-  const [filters, setFilters] = useState<AgendaFiltersState>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<AgendaFiltersState>(() => ({
+    ...DEFAULT_FILTERS,
+    franja: loadInitialProfile().defaultShift,
+    sortBy: loadInitialProfile().defaultSort,
+  }));
   const [agendaItems, setAgendaItems] = useState<AlertaContrato[]>([]);
   const [agendaLoading, setAgendaLoading] = useState(false);
   const [agendaError, setAgendaError] = useState<string | null>(null);
@@ -60,6 +146,34 @@ export function App() {
   const [carteraAlertas, setCarteraAlertas] = useState<AlertaContrato[]>([]);
   const [protegidos, setProtegidos] = useState<AlertaContrato[]>([]);
   const [carteraLoading, setCarteraLoading] = useState(false);
+
+  const [savedForLater, setSavedForLater] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("gosti_saved_for_later");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+
+  function handleToggleSaveForLater(idContrato: string) {
+    setSavedForLater((curr) => {
+      const next = curr.includes(idContrato)
+        ? curr.filter((id) => id !== idContrato)
+        : [...curr, idContrato];
+      try {
+        window.localStorage.setItem("gosti_saved_for_later", JSON.stringify(next));
+      } catch {
+        // Ignorar errores de almacenamiento en navegador
+      }
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [section]);
 
   useEffect(() => {
     const onExpired = () => {
@@ -107,21 +221,46 @@ export function App() {
     return () => controller.abort();
   }, [token]);
 
+  function handleSaveProfile(next: OperatorProfile, applyToAgenda: boolean) {
+    setProfile(next);
+    try {
+      window.localStorage.setItem("gosti_operator_profile", JSON.stringify(next));
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
+    if (applyToAgenda) {
+      setFilters((curr) => ({
+        ...curr,
+        franja: next.defaultShift,
+        sortBy: next.defaultSort,
+      }));
+    }
+  }
+
+  function handleClearSavedForLater() {
+    setSavedForLater([]);
+    try {
+      window.localStorage.removeItem("gosti_saved_for_later");
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
+  }
+
   const fetchAgenda = useCallback(() => {
     if (!token) return;
     const controller = new AbortController();
     setAgendaLoading(true);
     setAgendaError(null);
 
-    const isEscudo = filters.tab === "escudo";
+    const isProtegidos = filters.tab === "protegidos";
     const wantsAllPriorities =
       filters.prioridad !== "" ||
-      filters.tab !== "prioridad_alta" ||
+      filters.tab !== "por_gestionar" ||
       searchQuery.trim() !== "";
 
     api
       .alertas(
-        isEscudo
+        isProtegidos
           ? {
               solo_protegidos: true,
               q: searchQuery.trim() || undefined,
@@ -243,6 +382,7 @@ export function App() {
     setSessionMessage(null);
     setShowLogin(false);
     setToken(auth.getToken());
+    setProfile(loadInitialProfile());
     setSection("agenda");
   }
 
@@ -285,23 +425,39 @@ export function App() {
 
   if (!token) {
     if (!showLogin && !sessionMessage) {
-      return <LandingView onEnterLogin={() => setShowLogin(true)} />;
+      return (
+        <div className="auth-stage">
+          <div
+            className={`view-landing-enter ${
+              viewTransition === "to-login" ? "view-landing-exit" : ""
+            }`}
+          >
+            <LandingView onEnterLogin={transitionToLogin} />
+          </div>
+        </div>
+      );
     }
     return (
-      <LoginView
-        onSuccess={handleLoginSuccess}
-        onBack={() => {
-          setSessionMessage(null);
-          setShowLogin(false);
-        }}
-        sessionMessage={sessionMessage}
-      />
+      <div className="auth-stage">
+        <div
+          className={`view-login-enter ${
+            viewTransition === "to-landing" ? "view-login-exit" : ""
+          }`}
+        >
+          <LoginView
+            onSuccess={handleLoginSuccess}
+            onBack={transitionToLanding}
+            sessionMessage={sessionMessage}
+          />
+        </div>
+      </div>
     );
   }
 
   const fechaCorte = resumen?.fecha_corte_inferencia ?? "2026-11-01";
 
   return (
+    <div className="view-console-enter">
     <Layout
       activeSection={section}
       onNavigate={setSection}
@@ -310,7 +466,7 @@ export function App() {
       fechaCorte={fechaCorte}
       health={health}
       healthError={healthError}
-      username={auth.getUser() ?? "Gestor"}
+      username={profile.displayName || auth.getUser() || "Gestor"}
       onLogout={handleLogout}
     >
       {section === "agenda" && (
@@ -330,12 +486,21 @@ export function App() {
           trayectoError={trayectoError}
           resumen={resumen}
           fechaCorte={fechaCorte}
+          isMockMode={health?.data_mode === "mock"}
+          savedForLater={savedForLater}
+          operatorName={profile.displayName}
           onChangeFilters={setFilters}
           onResetFilters={() => {
-            setFilters(DEFAULT_FILTERS);
+            setFilters({
+              ...DEFAULT_FILTERS,
+              franja: profile.defaultShift,
+              sortBy: profile.defaultSort,
+            });
             setSearchQuery("");
           }}
           onSelectContract={setSelectedId}
+          onToggleSaveForLater={handleToggleSaveForLater}
+          onOpenAyuda={() => setSection("ayuda")}
           onLoadTrayecto={handleLoadTrayecto}
           onHideTrayecto={() => setShowTrayecto(false)}
           onGestionSaved={handleGestionSaved}
@@ -352,7 +517,7 @@ export function App() {
           onOpenLaneInAgenda={(carril) => {
             setFilters({
               ...DEFAULT_FILTERS,
-              tab: "prioridad_alta",
+              tab: "por_gestionar",
               carril,
             });
             setSection("agenda");
@@ -360,14 +525,14 @@ export function App() {
           onOpenEscudoInAgenda={() => {
             setFilters({
               ...DEFAULT_FILTERS,
-              tab: "escudo",
+              tab: "protegidos",
             });
             setSection("agenda");
           }}
           onSelectContract={(id) => {
             setFilters({
               ...DEFAULT_FILTERS,
-              tab: "escudo",
+              tab: "protegidos",
             });
             setSelectedId(id);
             setSection("agenda");
@@ -383,7 +548,24 @@ export function App() {
           onRetry={fetchResumen}
         />
       )}
+
+      {section === "ayuda" && <AyudaView fechaCorte={fechaCorte} />}
+
+      {section === "perfil" && (
+        <PerfilView
+          profile={profile}
+          authUsername={auth.getUser() ?? "Gestor"}
+          fechaCorte={fechaCorte}
+          health={health}
+          healthError={healthError}
+          savedCount={savedForLater.length}
+          onSaveProfile={handleSaveProfile}
+          onClearSavedForLater={handleClearSavedForLater}
+          onLogout={handleLogout}
+        />
+      )}
     </Layout>
+    </div>
   );
 }
 
