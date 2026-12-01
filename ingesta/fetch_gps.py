@@ -41,9 +41,12 @@ CACHE_DIR = DATA_RAW_DIR / "cache_gps"
 LIMA_TZ = ZoneInfo("America/Lima")
 CUTOFF_START_LIMA = datetime(2026, 8, 31, 0, 0, 0, tzinfo=LIMA_TZ)
 CUTOFF_END_LIMA = datetime(2026, 11, 1, 23, 59, 59, tzinfo=LIMA_TZ)
+NOV8_START_LIMA = datetime(2026, 11, 2, 0, 0, 0, tzinfo=LIMA_TZ)
+NOV8_END_LIMA = datetime(2026, 11, 8, 23, 59, 59, tzinfo=LIMA_TZ)
 
 DEFAULT_API_BASE = "https://millenniumtracker.com/api/integrations/v1"
 DEFAULT_EXCEL_NAME = "millennium-cuotas-y-pagos-1nov.xlsx"
+DEFAULT_CUOTA_TEMPLATE_NAME = "plantilla_predicciones_cuota.csv"
 
 NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
 
@@ -176,7 +179,11 @@ def _upload_to_azure(files: list[Path], container: str) -> None:
         logger.info("Subido a Azure Blob privado: %s/%s (%d bytes)", container, path.name, path.stat().st_size)
 
 
-def load_unit_codes(excel_path: Path, azure_raw_container: str) -> list[str]:
+def load_unit_codes(
+    excel_path: Path,
+    azure_raw_container: str,
+    template_cuota_path: Path | None = None,
+) -> list[str]:
     if not excel_path.exists():
         alt = ROOT_DIR / excel_path.name
         if alt.exists():
@@ -187,14 +194,37 @@ def load_unit_codes(excel_path: Path, azure_raw_container: str) -> list[str]:
             )
 
     df = pd.read_excel(excel_path, sheet_name=0)
-    col = next(
+    col_unit = next(
         (c for c in df.columns if "unidad" in str(c).lower() and "api" in str(c).lower()),
         None,
     )
-    if not col:
+    if not col_unit:
         raise ValueError(f"No se encontró columna 'Código de unidad (API)' en {excel_path.name}")
+
+    if template_cuota_path is not None:
+        tpl_path = template_cuota_path
+        if not tpl_path.exists():
+            alt_tpl = ROOT_DIR / tpl_path.name
+            if alt_tpl.exists():
+                tpl_path = alt_tpl
+        if not tpl_path.exists():
+            raise FileNotFoundError(f"No se encontró la plantilla de cuotas en {template_cuota_path}")
+
+        col_cli = next(
+            (c for c in df.columns if "cliente" in str(c).lower()),
+            None,
+        )
+        if not col_cli:
+            raise ValueError(f"No se encontró columna 'Código de cliente' en {excel_path.name}")
+
+        tpl = pd.read_csv(tpl_path)
+        if "codigo_cliente" not in tpl.columns:
+            raise ValueError(f"La plantilla {tpl_path.name} no contiene columna 'codigo_cliente'.")
+        eligible_clients = set(tpl["codigo_cliente"].dropna().astype(str).str.strip().tolist())
+        df = df[df[col_cli].astype(str).str.strip().isin(eligible_clients)]
+
     codes = (
-        df[col]
+        df[col_unit]
         .dropna()
         .astype(str)
         .str.strip()
@@ -330,7 +360,12 @@ class MillenniumApiClient:
         return 200, hist_items, ev_items, desde_efectivo, None
 
 
-def _extract_tramos(code: str, hist_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _extract_tramos(
+    code: str,
+    hist_items: list[dict[str, Any]],
+    cutoff_start: datetime = CUTOFF_START_LIMA,
+    cutoff_end: datetime = CUTOFF_END_LIMA,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for item in hist_items:
         status = str(item.get("status") or "").strip().lower()
@@ -341,7 +376,7 @@ def _extract_tramos(code: str, hist_items: list[dict[str, Any]]) -> list[dict[st
             ts_inicio = _parse_lima_dt(positions[0].get("t"), assume_utc=False)
         if ts_inicio is None:
             ts_inicio = _parse_lima_dt(_extract_time_field(item.get("start")), assume_utc=False)
-        if ts_inicio is None or ts_inicio > CUTOFF_END_LIMA:
+        if ts_inicio is None or ts_inicio < cutoff_start or ts_inicio > cutoff_end:
             continue
 
         speeds: list[float] = []
@@ -356,7 +391,7 @@ def _extract_tramos(code: str, hist_items: list[dict[str, Any]]) -> list[dict[st
         for pos in positions:
             # Privacidad: ignoramos explícitamente lat, lng y address
             pos_ts = _parse_lima_dt(pos.get("t"), assume_utc=False)
-            if pos_ts is not None and pos_ts > CUTOFF_END_LIMA:
+            if pos_ts is not None and (pos_ts < cutoff_start or pos_ts > cutoff_end):
                 continue
 
             spd = _parse_float(pos.get("s"))
@@ -439,7 +474,12 @@ def _extract_tramos(code: str, hist_items: list[dict[str, Any]]) -> list[dict[st
     return rows
 
 
-def _extract_eventos(code: str, ev_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _extract_eventos(
+    code: str,
+    ev_items: list[dict[str, Any]],
+    cutoff_start: datetime = CUTOFF_START_LIMA,
+    cutoff_end: datetime = CUTOFF_END_LIMA,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for ev in ev_items:
@@ -450,7 +490,7 @@ def _extract_eventos(code: str, ev_items: list[dict[str, Any]]) -> list[dict[str
             seen_ids.add(ev_id)
 
         ts_lima = _parse_lima_dt(ev.get("time"), assume_utc=True)
-        if ts_lima is None or ts_lima > CUTOFF_END_LIMA:
+        if ts_lima is None or ts_lima < cutoff_start or ts_lima > cutoff_end:
             continue
 
         ev_type = str(ev.get("type") or "").strip()
@@ -472,16 +512,24 @@ def _extract_eventos(code: str, ev_items: list[dict[str, Any]]) -> list[dict[str
     return rows
 
 
+def _parse_cli_date(date_str: str, *, end_of_day: bool) -> datetime:
+    dt = datetime.strptime(date_str.strip(), "%Y-%m-%d")
+    if end_of_day:
+        return dt.replace(hour=23, minute=59, second=59, tzinfo=LIMA_TZ)
+    return dt.replace(hour=0, minute=0, second=0, tzinfo=LIMA_TZ)
+
+
 def _flush_outputs(
     all_tramos: list[dict[str, Any]],
     all_eventos: list[dict[str, Any]],
     ingesta_log: dict[str, Any],
     upload_azure: bool,
     azure_raw_container: str,
+    output_suffix: str = "",
 ) -> None:
-    tramos_path = DATA_RAW_DIR / "gps_tramos.parquet"
-    eventos_path = DATA_RAW_DIR / "gps_eventos.parquet"
-    log_path = DATA_RAW_DIR / "ingesta_log.json"
+    tramos_path = DATA_RAW_DIR / f"gps_tramos{output_suffix}.parquet"
+    eventos_path = DATA_RAW_DIR / f"gps_eventos{output_suffix}.parquet"
+    log_path = DATA_RAW_DIR / f"ingesta_log{output_suffix}.json"
 
     tramos_df = pd.DataFrame(all_tramos)
     if not tramos_df.empty:
@@ -494,7 +542,12 @@ def _flush_outputs(
     eventos_df.to_parquet(eventos_path, index=False)
 
     log_path.write_text(json.dumps(ingesta_log, indent=2, ensure_ascii=False), encoding="utf-8")
-    logger.info("Checkpoint guardado: tramos=%d | eventos=%d", len(tramos_df), len(eventos_df))
+    logger.info(
+        "Checkpoint guardado (%s): tramos=%d | eventos=%d",
+        tramos_path.name,
+        len(tramos_df),
+        len(eventos_df),
+    )
 
     if upload_azure:
         _upload_to_azure([tramos_path, eventos_path, log_path], azure_raw_container)
@@ -511,6 +564,10 @@ def run_ingestion(
     force_refresh: bool,
     upload_azure: bool,
     azure_raw_container: str,
+    cutoff_start: datetime = CUTOFF_START_LIMA,
+    cutoff_end: datetime = CUTOFF_END_LIMA,
+    output_suffix: str = "",
+    template_cuota_path: Path | None = None,
 ) -> None:
     load_dotenv(ROOT_DIR / ".env")
     api_key = os.getenv("X_API_KEY") or os.getenv("MTK_API_KEY") or os.getenv("MILLENNIUM_API_KEY")
@@ -518,34 +575,43 @@ def run_ingestion(
     if not api_key:
         sys.exit("Error: define X_API_KEY en tu archivo .env local o variable de entorno.")
 
+    cache_dir = DATA_RAW_DIR / f"cache_gps{output_suffix}"
     DATA_RAW_DIR.mkdir(parents=True, exist_ok=True)
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
-    codes = codes_override or load_unit_codes(excel_path, azure_raw_container)
+    codes = codes_override or load_unit_codes(
+        excel_path,
+        azure_raw_container,
+        template_cuota_path=template_cuota_path,
+    )
     if limit is not None and limit > 0:
         codes = codes[:limit]
 
     safe_workers = max(1, min(8, int(workers)))
     logger.info(
-        "Iniciando ingesta batch de %d unidades (chunk=%.1fd, workers=%d, corte <= %s)",
+        "Iniciando ingesta batch de %d unidades (ventana %s -> %s, chunk=%.1fd, workers=%d, sufijo='%s')",
         len(codes),
+        cutoff_start.isoformat(),
+        cutoff_end.isoformat(),
         chunk_days,
         safe_workers,
-        CUTOFF_END_LIMA.isoformat(),
+        output_suffix,
     )
 
     all_tramos: list[dict[str, Any]] = []
     all_eventos: list[dict[str, Any]] = []
     ingesta_log: dict[str, Any] = {
         "schema_version": "1.5",
-        "fecha_corte_lima": CUTOFF_END_LIMA.isoformat(),
+        "fecha_inicio_lima": cutoff_start.isoformat(),
+        "fecha_corte_lima": cutoff_end.isoformat(),
+        "modo_incremental": bool(output_suffix),
         "total_solicitadas": len(codes),
         "unidades": {},
     }
 
     pending_codes: list[str] = []
     for code in codes:
-        cache_file = CACHE_DIR / f"{code}.json"
+        cache_file = cache_dir / f"{code}.json"
         if cache_file.exists() and not force_refresh:
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
             all_tramos.extend(cached.get("tramos", []))
@@ -556,7 +622,7 @@ def run_ingestion(
 
     done_count = len(codes) - len(pending_codes)
     if done_count > 0:
-        logger.info("Cargadas %d unidades desde caché local; pendientes: %d", done_count, len(pending_codes))
+        logger.info("Cargadas %d unidades desde caché local (%s); pendientes: %d", done_count, cache_dir.name, len(pending_codes))
 
     thread_local = threading.local()
 
@@ -568,13 +634,13 @@ def run_ingestion(
     def _process_one(code: str) -> tuple[str, dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
         client = _get_client()
         status, hist_items, ev_items, desde_eff, err = client.fetch_window(
-            code, CUTOFF_START_LIMA, CUTOFF_END_LIMA, max_chunk_days=chunk_days
+            code, cutoff_start, cutoff_end, max_chunk_days=chunk_days
         )
-        tramos = _extract_tramos(code, hist_items) if status == 200 else []
-        eventos = _extract_eventos(code, ev_items) if status == 200 else []
+        tramos = _extract_tramos(code, hist_items, cutoff_start=cutoff_start, cutoff_end=cutoff_end) if status == 200 else []
+        eventos = _extract_eventos(code, ev_items, cutoff_start=cutoff_start, cutoff_end=cutoff_end) if status == 200 else []
 
         desde_lima = _parse_lima_dt(desde_eff, assume_utc=True)
-        cobertura_recortada = bool(desde_lima and desde_lima > CUTOFF_START_LIMA + timedelta(days=1))
+        cobertura_recortada = bool(desde_lima and desde_lima > cutoff_start + timedelta(days=1))
 
         unit_log = {
             "status_code": status,
@@ -584,7 +650,7 @@ def run_ingestion(
             "desde_efectivo_lima": desde_lima.isoformat() if desde_lima else None,
             "cobertura_recortada": cobertura_recortada,
         }
-        cache_file = CACHE_DIR / f"{code}.json"
+        cache_file = cache_dir / f"{code}.json"
         cache_file.write_text(
             json.dumps({"log": unit_log, "tramos": tramos, "eventos": eventos}, ensure_ascii=False),
             encoding="utf-8",
@@ -613,10 +679,24 @@ def run_ingestion(
                         len(all_tramos),
                     )
                 if checkpoint_every > 0 and done_count % checkpoint_every == 0 and done_count < len(codes):
-                    _flush_outputs(all_tramos, all_eventos, ingesta_log, upload_azure, azure_raw_container)
+                    _flush_outputs(
+                        all_tramos,
+                        all_eventos,
+                        ingesta_log,
+                        upload_azure,
+                        azure_raw_container,
+                        output_suffix=output_suffix,
+                    )
 
-    _flush_outputs(all_tramos, all_eventos, ingesta_log, upload_azure, azure_raw_container)
-    logger.info("Ingesta finalizada (%d/%d unidades).", done_count, len(codes))
+    _flush_outputs(
+        all_tramos,
+        all_eventos,
+        ingesta_log,
+        upload_azure,
+        azure_raw_container,
+        output_suffix=output_suffix,
+    )
+    logger.info("Ingesta finalizada (%d/%d unidades, sufijo='%s').", done_count, len(codes), output_suffix)
 
 
 def main() -> None:
@@ -631,7 +711,41 @@ def main() -> None:
     parser.add_argument("--force", action="store_true", help="Ignorar caché local por unidad")
     parser.add_argument("--upload-azure", action="store_true", help="Subir Parquets y log al contenedor privado raw en Azure")
     parser.add_argument("--azure-raw-container", type=str, default="raw")
+    parser.add_argument(
+        "--incremental-nov8",
+        action="store_true",
+        help="Descarga SOLO la semana adicional (2026-11-02 a 2026-11-08) en artefactos *_nov8 sin tocar sept-oct.",
+    )
+    parser.add_argument("--from-date", type=str, default=None, help="Fecha inicio YYYY-MM-DD (America/Lima)")
+    parser.add_argument("--to-date", type=str, default=None, help="Fecha fin YYYY-MM-DD (America/Lima)")
+    parser.add_argument("--output-suffix", type=str, default="", help="Sufijo para Parquets/caché (ej. '_nov8')")
+    parser.add_argument(
+        "--template-cuota",
+        type=Path,
+        default=None,
+        help="Filtra unidades a las presentes en plantilla_predicciones_cuota.csv (default en --incremental-nov8).",
+    )
+    parser.add_argument(
+        "--all-units",
+        action="store_true",
+        help="En modo --incremental-nov8, descarga todas las unidades del Excel en lugar de solo las 351 elegibles.",
+    )
     args = parser.parse_args()
+
+    cutoff_start = _parse_cli_date(args.from_date, end_of_day=False) if args.from_date else CUTOFF_START_LIMA
+    cutoff_end = _parse_cli_date(args.to_date, end_of_day=True) if args.to_date else CUTOFF_END_LIMA
+    output_suffix = args.output_suffix
+    template_cuota_path = args.template_cuota
+
+    if args.incremental_nov8:
+        if not args.from_date:
+            cutoff_start = NOV8_START_LIMA
+        if not args.to_date:
+            cutoff_end = NOV8_END_LIMA
+        if not output_suffix:
+            output_suffix = "_nov8"
+        if template_cuota_path is None and not args.all_units:
+            template_cuota_path = ROOT_DIR / DEFAULT_CUOTA_TEMPLATE_NAME
 
     codes_override = [c.strip() for c in args.codes.split(",") if c.strip()] if args.codes else None
     run_ingestion(
@@ -645,6 +759,10 @@ def main() -> None:
         force_refresh=args.force,
         upload_azure=args.upload_azure,
         azure_raw_container=args.azure_raw_container,
+        cutoff_start=cutoff_start,
+        cutoff_end=cutoff_end,
+        output_suffix=output_suffix,
+        template_cuota_path=template_cuota_path,
     )
 
 

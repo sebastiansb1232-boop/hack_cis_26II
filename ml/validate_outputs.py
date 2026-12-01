@@ -71,10 +71,50 @@ def _assert_no_pii_keys(obj: Any, path: str = "") -> None:
             _assert_no_pii_keys(item, f"{path}[{i}]")
 
 
+def validate_cuota_csv(
+    cuota_csv_path: str | Path = ROOT_DIR / "outputs" / "predicciones_cuota.csv",
+    cuota_template_path: str | Path = ROOT_DIR / "plantilla_predicciones_cuota.csv",
+) -> dict[str, Any]:
+    """Valida el CSV del Entregable 2 (`predicciones_cuota.csv`, 702 filas)."""
+    csv_p = Path(cuota_csv_path)
+    tpl_p = Path(cuota_template_path)
+    if not csv_p.exists():
+        raise ValueError(f"No existe el CSV de predicciones por cuota: {csv_p}")
+    template = pd.read_csv(tpl_p)
+    pred = pd.read_csv(csv_p)
+
+    expected_cols = ["codigo_cliente", "n_cuota", "fecha_esperada", "probabilidad"]
+    if list(pred.columns) != expected_cols:
+        raise ValueError(f"Columnas inválidas en CSV de cuotas: {list(pred.columns)}")
+    if len(pred) != len(template):
+        raise ValueError(f"Conteo de filas inválido en CSV de cuotas: {len(pred)} != {len(template)}")
+    if pred["codigo_cliente"].astype(str).tolist() != template["codigo_cliente"].astype(str).tolist():
+        raise ValueError("El orden de codigo_cliente en predicciones_cuota.csv no coincide con la plantilla.")
+    if pred["n_cuota"].astype(int).tolist() != template["n_cuota"].astype(int).tolist():
+        raise ValueError("El orden de n_cuota en predicciones_cuota.csv no coincide con la plantilla.")
+    if pred["fecha_esperada"].astype(str).tolist() != template["fecha_esperada"].astype(str).tolist():
+        raise ValueError("El orden de fecha_esperada en predicciones_cuota.csv no coincide con la plantilla.")
+    if pred["probabilidad"].isna().any():
+        raise ValueError("predicciones_cuota.csv contiene valores NaN en probabilidad.")
+    if pred.duplicated(subset=["codigo_cliente", "n_cuota"]).any():
+        raise ValueError("predicciones_cuota.csv contiene pares (codigo_cliente, n_cuota) duplicados.")
+    if ((pred["probabilidad"] < 0.0) | (pred["probabilidad"] > 1.0)).any():
+        raise ValueError("predicciones_cuota.csv contiene probabilidades fuera de [0, 1].")
+
+    return {
+        "ok": True,
+        "csv_cuota_filas": int(len(pred)),
+        "contratos_elegibles": int(pred["codigo_cliente"].nunique()),
+        "cuotas_prob_cero": int((pred["probabilidad"] == 0.0).sum()),
+    }
+
+
 def validate_all_outputs(
     csv_path: str | Path = ROOT_DIR / "outputs" / "evaluacion_predicciones.csv",
     template_path: str | Path = ROOT_DIR / "plantilla_predicciones.csv",
     serving_dir: str | Path = ROOT_DIR / "data" / "serving",
+    cuota_csv_path: str | Path | None = None,
+    cuota_template_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Valida el CSV oficial (492 filas) y los 2 JSON `schema_version: 1.5`."""
     csv_p = Path(csv_path)
@@ -256,7 +296,37 @@ def validate_all_outputs(
         if not isinstance(guia, dict) or guia.get("requiere_verificacion_crm") is not True:
             raise ValueError(f"guia_servicios_millennium inválida para {cli}")
 
-    return {
+    cuota_report: dict[str, Any] | None = None
+    if cuota_csv_path is not None and cuota_template_path is not None:
+        cuota_report = validate_cuota_csv(
+            cuota_csv_path=cuota_csv_path,
+            cuota_template_path=cuota_template_path,
+        )
+        e2_blk = resumen_doc.get("entregable_2_cuota")
+        if not isinstance(e2_blk, dict):
+            raise ValueError("Falta bloque entregable_2_cuota en resumen_modelo.json.")
+        if int(e2_blk.get("total_cuotas_evaluadas", -1)) != cuota_report["csv_cuota_filas"]:
+            raise ValueError("total_cuotas_evaluadas en resumen_modelo.json no coincide con predicciones_cuota.csv.")
+        elegibles_count = 0
+        for a in items:
+            pc = a.get("prediccion_cuotas")
+            if not isinstance(pc, dict) or not isinstance(pc.get("elegible_entregable_2"), bool):
+                raise ValueError(f"Falta bloque prediccion_cuotas válido para {a.get('id_contrato')}")
+            cuotas_list = pc.get("cuotas")
+            if not isinstance(cuotas_list, list):
+                raise ValueError(f"prediccion_cuotas.cuotas inválido para {a.get('id_contrato')}")
+            if pc["elegible_entregable_2"]:
+                elegibles_count += 1
+                if len(cuotas_list) != 2:
+                    raise ValueError(f"Contrato elegible sin 2 cuotas en prediccion_cuotas: {a.get('id_contrato')}")
+            elif len(cuotas_list) != 0:
+                raise ValueError(f"Contrato no elegible con cuotas en prediccion_cuotas: {a.get('id_contrato')}")
+        if elegibles_count != cuota_report["contratos_elegibles"]:
+            raise ValueError(
+                f"Contratos elegibles en alertas_cobranza.json ({elegibles_count}) != CSV ({cuota_report['contratos_elegibles']})."
+            )
+
+    out_report: dict[str, Any] = {
         "ok": True,
         "schema_version": "1.5",
         "n_csv_rows": int(len(pred)),
@@ -265,6 +335,9 @@ def validate_all_outputs(
         "n_protegidos": sum(1 for a in items if a.get("protegido")),
         "modo_pipeline": resumen_doc["modo_pipeline"],
     }
+    if cuota_report is not None:
+        out_report["entregable_2_cuota"] = cuota_report
+    return out_report
 
 
 def main() -> None:
@@ -272,12 +345,18 @@ def main() -> None:
     parser.add_argument("--csv", default=str(ROOT_DIR / "outputs" / "evaluacion_predicciones.csv"))
     parser.add_argument("--template", default=str(ROOT_DIR / "plantilla_predicciones.csv"))
     parser.add_argument("--serving-dir", default=str(ROOT_DIR / "data" / "serving"))
+    parser.add_argument("--cuota-csv", default=str(ROOT_DIR / "outputs" / "predicciones_cuota.csv"))
+    parser.add_argument("--cuota-template", default=str(ROOT_DIR / "plantilla_predicciones_cuota.csv"))
     args = parser.parse_args()
 
+    cuota_csv_p = Path(args.cuota_csv)
+    cuota_tpl_p = Path(args.cuota_template)
     report = validate_all_outputs(
         csv_path=args.csv,
         template_path=args.template,
         serving_dir=args.serving_dir,
+        cuota_csv_path=cuota_csv_p if (cuota_csv_p.exists() and cuota_tpl_p.exists()) else None,
+        cuota_template_path=cuota_tpl_p if (cuota_csv_p.exists() and cuota_tpl_p.exists()) else None,
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
 

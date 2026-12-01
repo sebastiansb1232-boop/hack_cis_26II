@@ -7,11 +7,11 @@ Contexto de análisis predictivo y triage preventivo de cobranzas para contratos
 ### Entidades base
 
 **Contrato**:
-Acuerdo de leasing vehicular identificado por un código de cliente único (`CLIxxxxx`). Es la unidad de predicción, priorización y gestión operativa.
+Acuerdo de leasing vehicular identificado por un código de cliente único (`CLIxxxxx`). Es la unidad de priorización y gestión operativa, y la unidad de predicción del Entregable 1.
 _Avoid_: Usuario, cuenta, póliza
 
 **Cuota**:
-Vencimiento semanal de pago asociado a un Contrato, con fecha esperada, historial de pagos parciales y días de atraso.
+Vencimiento semanal de pago asociado a un Contrato, con fecha esperada, historial de pagos parciales y días de atraso. Es la unidad de predicción del Entregable 2 para Contratos elegibles al corte.
 _Avoid_: Factura, recibo, pago
 
 **Unidad**:
@@ -71,6 +71,14 @@ Lista de palancas y servicios vigentes de Millennium o Lizzo sugeridos al Gestor
 _Avoid_: Beneficios activos, integración CRM
 
 ### Evaluación predictiva
+
+**Contrato en Mora al Corte**:
+Contrato que a la fecha de corte mantiene al menos una Cuota con fecha esperada igual o anterior a siete días antes del corte sin completar, incluidas las Cuotas marcadas como Refinanciada. Queda excluido del universo del Entregable 2.
+_Avoid_: Moroso crónico, atrasado, vencido
+
+**Contrato Elegible**:
+Contrato que no se encuentra en Mora al Corte y cuyas dos Cuotas de la quincena de evaluación integran el universo predictivo del Entregable 2.
+_Avoid_: Al día, limpio, sano
 
 **Nuevo Episodio**:
 Atraso de 7 o más días ocurrido en la ventana de evaluación en un Contrato que al corte venía con menos de 7 días de atraso.
