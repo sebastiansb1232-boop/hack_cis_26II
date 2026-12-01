@@ -162,10 +162,10 @@ export function Layout({
             ) : health ? (
               <span
                 className="badge badge-success"
-                title={`API conectada (${health.data_mode === "mock" ? "datos demo" : "datos reales"})`}
+                title={`Servicio conectado (${health.data_mode === "mock" ? "entorno de demostración" : "producción"})`}
               >
                 <Wifi size={13} />
-                Conectado · {health.data_mode === "mock" ? "Demo" : "Producción"}
+                En línea
               </span>
             ) : (
               <span className="badge badge-neutral">Verificando...</span>

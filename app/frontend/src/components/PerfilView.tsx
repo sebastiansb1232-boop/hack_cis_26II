@@ -77,12 +77,7 @@ export function PerfilView({
   return (
     <section aria-label="Configuración de perfil del gestor">
       <div className="page-header" style={{ alignItems: "center" }}>
-        <div>
-          <h1 className="page-title">Mi perfil</h1>
-          <p className="page-subtitle">
-            Personaliza tu identidad de registro, turno habitual y orden predeterminado en la Agenda.
-          </p>
-        </div>
+        <h1 className="page-title">Mi perfil</h1>
         <span className="badge badge-neutral">Usuario: {authUsername}</span>
       </div>
 
@@ -104,7 +99,7 @@ export function PerfilView({
           )}
 
           <div className="field-group">
-            <label htmlFor="perfil-nombre">Nombre visible (prellena el campo Gestor)</label>
+            <label htmlFor="perfil-nombre">Nombre visible</label>
             <input
               id="perfil-nombre"
               type="text"
@@ -217,24 +212,18 @@ export function PerfilView({
                 <span className="kv-value">{profile.roleTitle}</span>
               </div>
               <div className="kv-item">
-                <span className="kv-label">Estado API</span>
+                <span className="kv-label">Servicio</span>
                 <span className="kv-value">
                   {healthError
                     ? "Sin conexión"
                     : health
-                    ? `Conectado (${health.data_mode === "mock" ? "Demo" : "Producción"})`
+                    ? "En línea"
                     : "Verificando..."}
                 </span>
               </div>
               <div className="kv-item">
                 <span className="kv-label">Corte de cartera</span>
                 <span className="kv-value tabular-nums">{fechaCorte}</span>
-              </div>
-              <div className="kv-item">
-                <span className="kv-label">Contrato JSON</span>
-                <span className="kv-value tabular-nums">
-                  {health?.schema_version ? `v${health.schema_version}` : "v1.5"}
-                </span>
               </div>
             </div>
 
@@ -250,7 +239,7 @@ export function PerfilView({
           </section>
 
           <section className="card" style={{ padding: 18 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Bookmark size={16} color="var(--gosti-blue)" />
                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
@@ -259,10 +248,6 @@ export function PerfilView({
               </div>
               <span className="badge badge-blue tabular-nums">{savedCount} guardados</span>
             </div>
-
-            <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-secondary)" }}>
-              Los contratos marcados para seguimiento posterior se almacenan en este navegador para tu turno.
-            </p>
 
             <button
               type="button"

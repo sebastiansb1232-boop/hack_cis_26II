@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
-  Clock,
   Copy,
   History,
   Info,
@@ -286,7 +285,7 @@ export function ClientActionRail({
         >
           <div style={{ flex: 1, minWidth: 240 }}>
             <div style={{ fontSize: 11, color: "#BFDBFE", fontWeight: 700, letterSpacing: "0.05em" }}>
-              EXPEDIENTE ACTIVO · ACCIÓN RECOMENDADA
+              ACCIÓN RECOMENDADA
             </div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{canalLabel}</div>
             {detalle.motivos_negocio?.[0] && (
@@ -472,7 +471,14 @@ export function ClientActionRail({
                   ) : (
                     <MessageSquare size={14} color="var(--gosti-blue)" />
                   )}
-                  <span>Guía de contacto y speech sugerido</span>
+                  <span>Contacto y speech</span>
+                  {detalle.guia_servicios_millennium?.palanca_anti_ghosting && (
+                    <InfoTooltip
+                      align="left"
+                      title="Enfoque sugerido"
+                      text={detalle.guia_servicios_millennium.palanca_anti_ghosting}
+                    />
+                  )}
                 </h3>
 
                 {activeScript && (
@@ -523,22 +529,6 @@ export function ClientActionRail({
                 </div>
               </div>
 
-              {detalle.guia_servicios_millennium?.palanca_anti_ghosting && (
-                <div className="alert-banner info" style={{ padding: "8px 10px", alignItems: "center" }}>
-                  <div style={{ fontSize: 12, flex: 1 }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <strong>Enfoque:</strong>
-                      <InfoTooltip
-                        align="left"
-                        title="Enfoque de contacto efectivo"
-                        text="Recomendación para mejorar el contacto efectivo y evitar fatiga de cobranza."
-                      />
-                    </span>{" "}
-                    {detalle.guia_servicios_millennium.palanca_anti_ghosting}
-                  </div>
-                </div>
-              )}
-
               {activeScript ? (
                 <div>
                   {detalle.opciones_rescate.length > 1 ? (
@@ -556,8 +546,8 @@ export function ClientActionRail({
                       ))}
                     </div>
                   ) : (
-                    <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
-                      Speech sugerido · {activeScript.etiqueta}
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      {activeScript.etiqueta}
                     </div>
                   )}
 
@@ -567,7 +557,7 @@ export function ClientActionRail({
                 </div>
               ) : (
                 <div style={{ color: "var(--text-secondary)", fontSize: 12.5 }}>
-                  No hay speech sugerido para este contrato.
+                  No hay guion disponible para este contrato.
                 </div>
               )}
             </div>
@@ -627,38 +617,38 @@ export function ClientActionRail({
               </div>
 
               <div className="field-group" style={{ marginBottom: 0 }}>
-                <label htmlFor="rail-opcion" style={{ fontSize: 11.5 }}>
-                  Opción de rescate
+                <label htmlFor="rail-agente" style={{ fontSize: 11.5 }}>
+                  Gestor
                 </label>
-                <select
-                  id="rail-opcion"
-                  className="select"
+                <input
+                  id="rail-agente"
+                  className="input"
                   style={{ padding: "5px 8px", fontSize: 12.5 }}
-                  value={opcionRescate}
-                  onChange={(e) => setOpcionRescate(e.target.value)}
-                >
-                  <option value="">Sin opción específica</option>
-                  {detalle.opciones_rescate?.map((op) => (
-                    <option key={op.id} value={op.id}>
-                      {op.etiqueta}
-                    </option>
-                  ))}
-                </select>
+                  type="text"
+                  value={agente}
+                  onChange={(e) => setAgente(e.target.value)}
+                />
               </div>
             </div>
 
             <div className="field-group" style={{ marginBottom: 6 }}>
-              <label htmlFor="rail-agente" style={{ fontSize: 11.5 }}>
-                Gestor
+              <label htmlFor="rail-opcion" style={{ fontSize: 11.5 }}>
+                Opción de rescate
               </label>
-              <input
-                id="rail-agente"
-                className="input"
+              <select
+                id="rail-opcion"
+                className="select"
                 style={{ padding: "5px 8px", fontSize: 12.5 }}
-                type="text"
-                value={agente}
-                onChange={(e) => setAgente(e.target.value)}
-              />
+                value={opcionRescate}
+                onChange={(e) => setOpcionRescate(e.target.value)}
+              >
+                <option value="">Sin opción específica</option>
+                {detalle.opciones_rescate?.map((op) => (
+                  <option key={op.id} value={op.id}>
+                    {op.etiqueta}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="field-group" style={{ marginBottom: 8 }}>
@@ -737,7 +727,11 @@ export function ClientActionRail({
                   <InfoTooltip
                     align="left"
                     title={`Trayecto al ${fechaCorte}`}
-                    text="Consulta bajo demanda para la unidad seleccionada, sin direcciones ni coordenadas textuales."
+                    text={
+                      detalle.trayecto_historico?.disponible
+                        ? `Consulta bajo demanda (${detalle.trayecto_historico.puntos_incluidos ?? 0}/${detalle.trayecto_historico.max_puntos ?? 1500} puntos válidos, sin direcciones ni coordenadas textuales).`
+                        : "Consulta bajo demanda para la unidad seleccionada, sin direcciones ni coordenadas textuales."
+                    }
                   />
                 </h3>
               </div>
@@ -773,17 +767,6 @@ export function ClientActionRail({
 
             {!trayectoLoading && !trayectoError && detalle.trayecto_historico?.disponible && (
               <div>
-                <div className="alert-banner info" style={{ marginBottom: 8, padding: "7px 10px" }}>
-                  <Clock size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span style={{ fontSize: 11.5 }}>
-                    <strong>Resumen de trayecto:</strong>{" "}
-                    {detalle.trayecto_historico.puntos_incluidos ?? 0}/
-                    {detalle.trayecto_historico.max_puntos ?? 1500} pts ·{" "}
-                    {detalle.trayecto_historico.gps_spike_excluidos ?? 0}{" "}
-                    <code>gps_spike</code> excluidos.
-                  </span>
-                </div>
-
                 {detalle.trayecto_historico.segmentos &&
                   detalle.trayecto_historico.segmentos.length > 0 && (
                     <HistoricalRouteMap trayecto={detalle.trayecto_historico} />

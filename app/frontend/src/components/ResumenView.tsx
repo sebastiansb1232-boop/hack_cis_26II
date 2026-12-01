@@ -196,12 +196,9 @@ export function ResumenView({
           <InfoTooltip
             align="left"
             title="Vista ejecutiva"
-            text={`Cobertura preventiva, segmentación operativa y validación temporal al corte ${resumen.fecha_corte_inferencia}.`}
+            text={`Cobertura preventiva y validación temporal al corte ${resumen.fecha_corte_inferencia} (${resumen.regla_negocio_activa}).`}
           />
         </div>
-        <span className="badge badge-neutral">
-          Modo: {resumen.modo_pipeline} · Regla {resumen.regla_negocio_activa}
-        </span>
       </div>
 
       {/* Zona 1: Fila de Veredicto Ejecutivo (4 KPIs con acento semántico y proporciones) */}
@@ -449,20 +446,21 @@ export function ResumenView({
             style={{
               display: "flex",
               justifyContent: "space-between",
-              alignItems: "flex-start",
+              alignItems: "center",
               gap: 10,
-              flexWrap: "wrap",
             }}
           >
             <div>
-              <div className="section-eyebrow">Validación {m.esquema_validacion}</div>
+              <div className="section-eyebrow">Validación temporal</div>
               <h2 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
                 Capacidad predictiva: Solo Pagos
               </h2>
             </div>
-            <span className="badge badge-blue" style={{ fontSize: 11.5 }}>
-              {m.ventana_cortes_historicos}
-            </span>
+            <InfoTooltip
+              align="right"
+              title="Ventana de validación"
+              text={m.ventana_cortes_historicos}
+            />
           </div>
 
           {gpsPendiente && (
