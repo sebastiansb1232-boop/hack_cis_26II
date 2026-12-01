@@ -34,13 +34,17 @@ Este documento registra las decisiones visuales, de arquitectura y de experienci
 
 ---
 
-## 4. Consola operativa de 3 columnas (`Layout.tsx`, `AgendaView.tsx`, `ClientVisualStage.tsx`, `ClientActionRail.tsx`)
-- **Estructura SaaS clara:**
-  - **Izquierda (`220px`, sticky):** sidebar blanco con navegación principal (`Agenda de trabajo`, `Cartera de contratos`, `Resumen de cartera`) y botón `Salir` fijo al pie.
-  - **Centro:** 3 KPI cards arriba + **Escenario visual del cliente seleccionado** (2 tarjetas lado a lado: actividad operativa/recorrido histórico + anillo de riesgo y Semáforo Anti-Ghosting) + lista compacta de 6 columnas en escritorio (tarjetas en móvil).
-  - **Derecha (`340px`, sticky):** tarjeta azul protagonista de Gosti, 3 `motivos_negocio`, guía CRM con etiqueta obligatoria **`Verificar elegibilidad en CRM interno`**, guion de WhatsApp copiable en 1 clic y formulario inline de registro en memoria (`PATCH /api/v1/contratos/{id}/gestion`) con confirmación previa.
+## 4. Consola operativa jerárquica (`Layout.tsx`, `AgendaView.tsx`, `ClientActionRail.tsx`, `CarteraView.tsx`, `ResumenView.tsx`)
+- **Estructura SaaS clara y jerarquizada:**
+  - **Izquierda (`220px`, sticky):** sidebar blanco con navegación principal (`Agenda de trabajo`, `Cartera de contratos`, `Resumen de cartera`) y botón `Salir` fijo al pie. En móvil (`<= 720px`) la barra superior reorganiza marca + salida en fila 1 y las 3 pestañas en grilla sin desborde horizontal. Cambio de sección reinicia el scroll a `y = 0`.
+  - **Centro en `AgendaView.tsx`:** barra de triage compacta de 4 accesos (`.triage-strip`: `Prioridad alta`, `Solo alerta GPS`, `Solo WhatsApp`, `Escudo`) + fila única de filtros combinables (`.filters-bar`) + tabla priorizada con puntos semánticos por carril y numeración tabular (`.tabular-nums`) completamente visible sobre el pliegue (`6–7` filas en `1280×800`).
+  - **Derecha (`380px`, sticky — `ClientActionRail.tsx`):** tarjeta azul protagonista (`ACCIÓN RECOMENDADA` + riesgo `%`) seguida de selector segmentado de 3 pestañas:
+    1. **`Gestionar` (por defecto, visible sobre el pliegue):** guion de WhatsApp copiable en 1 clic y formulario compacto (`Estado`, `Opción de rescate`, `Gestor`, `Nota breve`, `Guardar gestión` vía `PATCH /api/v1/contratos/{id}/gestion`).
+    2. **`Actividad y Mapa`:** carga bajo demanda automáticamente el trayecto de la unidad seleccionada (`?incluir_trayecto=true&dias=7|14`) mostrando el mapa histórico OpenStreetMap (`HistoricalRouteMap.tsx`), línea de tiempo de segmentos/eventos, pulso operativo (`7d` vs. `30d` en SVG) y Semáforo Anti-Ghosting.
+    3. **`CRM y Motivos`:** `motivos_negocio`, eventos de salud traducidos, oferta de resiliencia y guía CRM con etiqueta obligatoria **`Verificar elegibilidad en CRM interno`**.
+  - **`CarteraView.tsx` y `ResumenView.tsx`:** tarjetas de carriles con bordes superiores semánticos (`#DC2626`, `#D97706`, `#4F46E5`) y barras proporcionales; tablero ejecutivo en `Resumen` con fila de veredicto (`4 KPIs`), barra apilada de carriles, gráfico SVG comparativo del hallazgo `2.5x`, barras de validación temporal (`Solo Pagos`) y desglose del Escudo Anti-Fricción.
 - **Mapa histórico OpenStreetMap (`HistoricalRouteMap.tsx`):**
-  - Se carga **únicamente bajo demanda** para la unidad seleccionada (`?incluir_trayecto=true&dias=7|14`) dentro de **«Ver recorrido histórico»**.
+  - Se carga **únicamente bajo demanda** para la unidad seleccionada (`?incluir_trayecto=true&dias=7|14`) al abrir **`Actividad y Mapa`** o cambiar de unidad dentro de esa pestaña.
   - Dibuja segmentos continuos y post-silencio por separado, paradas y eventos (`zone_in`, `zone_out`), sin direcciones ni coordenadas textuales, y sin mapa global de flota.
 - **Integridad de datos (`null` vs. `0`):**
   - `estado_gps === "SIN_SENAL"` muestra **`Sin señal GPS. No asumir inactividad`**.

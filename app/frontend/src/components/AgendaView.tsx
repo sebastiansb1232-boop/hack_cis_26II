@@ -5,6 +5,7 @@ import {
   Clock,
   FilterX,
   Loader2,
+  MessageSquare,
   Shield,
   Sparkles,
   Users,
@@ -24,16 +25,8 @@ import {
   formatPercent,
 } from "../utils/formatters";
 import { ClientActionRail } from "./ClientActionRail";
-import { ClientVisualStage } from "./ClientVisualStage";
 
-export type AgendaTab =
-  | "prioridad_alta"
-  | "08:00-11:00"
-  | "11:00-14:00"
-  | "14:00-17:00"
-  | "17:00-19:00"
-  | "solo_whatsapp"
-  | "escudo";
+export type AgendaTab = "prioridad_alta" | "solo_whatsapp" | "escudo";
 
 export interface AgendaFiltersState {
   tab: AgendaTab;
@@ -70,16 +63,6 @@ interface AgendaViewProps {
   onRetry: () => void;
 }
 
-const TABS: Array<{ id: AgendaTab; label: string }> = [
-  { id: "prioridad_alta", label: "Prioridad alta" },
-  { id: "08:00-11:00", label: "08:00–11:00" },
-  { id: "11:00-14:00", label: "11:00–14:00" },
-  { id: "14:00-17:00", label: "14:00–17:00" },
-  { id: "17:00-19:00", label: "17:00–19:00" },
-  { id: "solo_whatsapp", label: "Solo WhatsApp" },
-  { id: "escudo", label: "Escudo Anti-Fricción" },
-];
-
 const PRIORIDAD_RANK: Record<string, number> = {
   ALTA: 3,
   MEDIA: 2,
@@ -97,6 +80,13 @@ function gestionBadgeClass(estado?: string): string {
   if (estado === "contactado" || estado === "reestructuracion") return "badge-success";
   if (estado === "ticket_tecnico") return "badge-blue";
   return "badge-warn";
+}
+
+function laneDotClass(carril: string, protegido: boolean): string {
+  if (protegido) return "lane-escudo";
+  if (carril === "SALUD_ACTIVO") return "lane-salud";
+  if (carril === "ESTRES_FLUJO") return "lane-estres";
+  return "lane-telemetria";
 }
 
 export function AgendaView({
@@ -151,22 +141,6 @@ export function AgendaView({
     searchQuery.trim() !== "" ||
     filters.tab !== "prioridad_alta";
 
-  function handleTabClick(tab: AgendaTab) {
-    onChangeFilters({
-      ...filters,
-      tab,
-      franja:
-        tab === "08:00-11:00" ||
-        tab === "11:00-14:00" ||
-        tab === "14:00-17:00" ||
-        tab === "17:00-19:00"
-          ? tab
-          : "",
-      canal: tab === "solo_whatsapp" ? "WHATSAPP_CORTO_1_DIGITO" : "",
-      prioridad: tab === "prioridad_alta" ? "" : filters.prioridad,
-    });
-  }
-
   const esc = resumen?.escudo_antifriccion;
   const totalProtegidos =
     esc &&
@@ -180,115 +154,116 @@ export function AgendaView({
 
   return (
     <section aria-label="Agenda de trabajo">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Agenda de trabajo</h1>
-          <p className="page-subtitle">
-            Selecciona un contrato abajo para inspeccionar su actividad, franja histórica y guion de contacto a la derecha.
-          </p>
-        </div>
+      <div className="page-header" style={{ alignItems: "center", marginBottom: 10 }}>
+        <h1 className="page-title">Agenda de trabajo</h1>
 
-        <div
-          className="badge badge-blue"
-          style={{ padding: "6px 12px", fontSize: 12, whiteSpace: "normal", maxWidth: "100%" }}
-        >
-          <Clock size={14} />
-          Franja histórica sugerida · corte {fechaCorte} (no es tiempo real)
+        <div className="badge badge-blue" style={{ padding: "5px 10px", fontSize: 12 }}>
+          <Clock size={13} style={{ flexShrink: 0 }} />
+          <span>Franja histórica sugerida · corte {fechaCorte} (no es tiempo real)</span>
         </div>
       </div>
 
       <div className="workspace-split">
-        {/* Columna central: Filtros rápidos accionables -> Lista priorizada -> Detalle visual */}
+        {/* Columna central: Triage rápido -> Filtros combinables -> Cola priorizada */}
         <div className="workspace-main">
-          <div className="kpi-row-3">
+          <div className="triage-strip" role="tablist" aria-label="Vistas rápidas de triage">
             <button
               type="button"
-              className={`card kpi-mini ${filters.tab === "prioridad_alta" && !filters.soloInvisible ? "active" : ""}`}
+              role="tab"
+              aria-selected={filters.tab === "prioridad_alta" && !filters.soloInvisible}
+              className={`triage-chip ${
+                filters.tab === "prioridad_alta" && !filters.soloInvisible ? "active" : ""
+              }`}
               onClick={() =>
                 onChangeFilters({
                   ...filters,
                   tab: "prioridad_alta",
                   soloInvisible: false,
-                  franja: "",
                   canal: "",
+                  prioridad: "",
                 })
               }
             >
-              <div className="kpi-icon-box">
-                <Users size={18} />
-              </div>
-              <div>
-                <div className="kv-label">Por atender (Top 20%)</div>
-                <div style={{ fontSize: 19, fontWeight: 700 }}>
-                  {resumen?.contratos_top_20 ?? "Sin dato"}
-                </div>
-              </div>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                <Users size={14} style={{ flexShrink: 0 }} />
+                <span>Prioridad alta</span>
+              </span>
+              <span className="triage-chip-count">
+                {resumen?.contratos_top_20 ?? "—"}
+              </span>
             </button>
 
             <button
               type="button"
-              className={`card kpi-mini ${filters.soloInvisible ? "active" : ""}`}
+              role="tab"
+              aria-selected={filters.soloInvisible}
+              className={`triage-chip ${filters.soloInvisible ? "active" : ""}`}
               onClick={() =>
                 onChangeFilters({
                   ...filters,
                   tab: "prioridad_alta",
                   soloInvisible: !filters.soloInvisible,
-                  franja: "",
                   canal: "",
                 })
               }
             >
-              <div className="kpi-icon-box">
-                <Sparkles size={18} />
-              </div>
-              <div>
-                <div className="kv-label">Solo alerta GPS</div>
-                <div style={{ fontSize: 19, fontWeight: 700 }}>
-                  {resumen?.alertas_invisibles_gps ?? "Pendiente GPS"}
-                </div>
-              </div>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                <Sparkles size={14} style={{ flexShrink: 0 }} />
+                <span>Solo alerta GPS</span>
+              </span>
+              <span className="triage-chip-count">
+                {resumen?.alertas_invisibles_gps ?? "Pend."}
+              </span>
             </button>
 
             <button
               type="button"
-              className={`card kpi-mini ${filters.tab === "escudo" ? "active" : ""}`}
-              onClick={() => handleTabClick("escudo")}
+              role="tab"
+              aria-selected={filters.tab === "solo_whatsapp"}
+              className={`triage-chip ${filters.tab === "solo_whatsapp" ? "active" : ""}`}
+              style={{ justifyContent: "center" }}
+              onClick={() =>
+                onChangeFilters({
+                  ...filters,
+                  tab: "solo_whatsapp",
+                  soloInvisible: false,
+                  canal: "WHATSAPP_CORTO_1_DIGITO",
+                })
+              }
             >
-              <div
-                className="kpi-icon-box"
-                style={{ backgroundColor: "var(--success-bg)", color: "var(--success-text)" }}
-              >
-                <Shield size={18} />
-              </div>
-              <div>
-                <div className="kv-label">Protegidos (No cobrar)</div>
-                <div style={{ fontSize: 19, fontWeight: 700 }}>
-                  {totalProtegidos ?? "Sin dato"}
-                </div>
-              </div>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                <MessageSquare size={14} style={{ flexShrink: 0 }} />
+                <span>Solo WhatsApp</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filters.tab === "escudo"}
+              className={`triage-chip ${filters.tab === "escudo" ? "active" : ""}`}
+              onClick={() =>
+                onChangeFilters({
+                  ...filters,
+                  tab: "escudo",
+                  soloInvisible: false,
+                  canal: "",
+                  franja: "",
+                  prioridad: "",
+                })
+              }
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                <Shield size={14} style={{ flexShrink: 0 }} />
+                <span>Escudo</span>
+              </span>
+              <span className="triage-chip-count">
+                {totalProtegidos ?? "—"}
+              </span>
             </button>
           </div>
 
-          {/* Vistas rápidas */}
-          <div className="tabs-row" role="tablist" aria-label="Vistas rápidas de agenda">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={filters.tab === t.id}
-                className={`tab-pill ${filters.tab === t.id ? "active" : ""}`}
-                onClick={() => handleTabClick(t.id)}
-              >
-                {t.id === "escudo" && (
-                  <Shield size={12} style={{ marginRight: 5, verticalAlign: "-2px" }} />
-                )}
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Filtros combinables */}
+          {/* Barra única de filtros sin duplicados */}
           <div className="card filters-bar">
             {filters.tab !== "escudo" && (
               <>
@@ -304,20 +279,6 @@ export function AgendaView({
                   <option value="SALUD_ACTIVO">Salud del Activo</option>
                   <option value="ESTRES_FLUJO">Estrés de Flujo</option>
                   <option value="TELEMETRIA_CONTROL">Telemetría y Control</option>
-                </select>
-
-                <select
-                  className="select filter-select"
-                  aria-label="Filtrar por prioridad"
-                  value={filters.prioridad}
-                  onChange={(e) =>
-                    onChangeFilters({ ...filters, prioridad: e.target.value })
-                  }
-                >
-                  <option value="">Todas las prioridades</option>
-                  <option value="ALTA">Prioridad alta</option>
-                  <option value="MEDIA">Prioridad media</option>
-                  <option value="BAJA">Prioridad baja</option>
                 </select>
 
                 <select
@@ -338,40 +299,22 @@ export function AgendaView({
 
                 <select
                   className="select filter-select"
-                  aria-label="Filtrar por canal"
-                  value={filters.canal}
+                  aria-label="Filtrar por prioridad"
+                  value={filters.prioridad}
                   onChange={(e) =>
-                    onChangeFilters({ ...filters, canal: e.target.value })
+                    onChangeFilters({ ...filters, prioridad: e.target.value })
                   }
                 >
-                  <option value="">Todos los canales</option>
-                  <option value="LLAMADA_PREVENTIVA">Llamada preventiva</option>
-                  <option value="WHATSAPP_CORTO_1_DIGITO">WhatsApp corto</option>
+                  <option value="">Prioridades</option>
+                  <option value="ALTA">Prioridad alta</option>
+                  <option value="MEDIA">Prioridad media</option>
+                  <option value="BAJA">Prioridad baja</option>
                 </select>
-
-                <label
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: 12.5,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={filters.soloInvisible}
-                    onChange={(e) =>
-                      onChangeFilters({ ...filters, soloInvisible: e.target.checked })
-                    }
-                  />
-                  <span>Solo alerta GPS</span>
-                </label>
               </>
             )}
 
-            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-              <ArrowUpDown size={14} color="var(--text-muted)" />
+            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
+              <ArrowUpDown size={13} color="var(--text-muted)" />
               <select
                 className="select filter-select"
                 aria-label="Ordenar por"
@@ -383,8 +326,8 @@ export function AgendaView({
                   })
                 }
               >
-                <option value="probabilidad">Ordenar: Probabilidad</option>
-                <option value="prioridad">Ordenar: Prioridad</option>
+                <option value="probabilidad">Orden: Riesgo</option>
+                <option value="prioridad">Orden: Prioridad</option>
               </select>
 
               {hasActiveFilters && (
@@ -480,7 +423,7 @@ export function AgendaView({
                               {c.alerta_invisible_gps ? " · GPS" : ""}
                             </div>
                           </td>
-                          <td style={{ fontWeight: 700 }}>
+                          <td className="tabular-nums" style={{ fontWeight: 700 }}>
                             {formatPercent(c.probabilidad_atraso, 0, "N/D")}
                           </td>
                           <td>
@@ -489,8 +432,14 @@ export function AgendaView({
                             </span>
                           </td>
                           <td>
-                            <div style={{ fontWeight: 600 }}>{formatCarril(c.carril_triage)}</div>
-                            <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
+                              <span
+                                className={`lane-dot ${laneDotClass(c.carril_triage, c.protegido)}`}
+                                aria-hidden="true"
+                              />
+                              <span>{formatCarril(c.carril_triage)}</span>
+                            </div>
+                            <div style={{ fontSize: 12, color: "var(--text-secondary)", paddingLeft: 14 }}>
                               {formatArquetipo(c.arquetipo_id, c.arquetipo_etiqueta)}
                             </div>
                           </td>
@@ -543,13 +492,28 @@ export function AgendaView({
                       <strong>
                         {c.id_contrato} · {c.codigo_unidad}
                       </strong>
-                      <span className={`badge ${prioridadBadgeClass(c.prioridad)}`}>
+                      <span className={`badge tabular-nums ${prioridadBadgeClass(c.prioridad)}`}>
                         {formatPercent(c.probabilidad_atraso, 0, "N/D")} · {c.prioridad}
                       </span>
                     </div>
-                    <div style={{ fontSize: 12.5, color: "var(--text-secondary)", marginBottom: 6 }}>
-                      {formatCarril(c.carril_triage)} —{" "}
-                      {formatArquetipo(c.arquetipo_id, c.arquetipo_etiqueta)}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: 12.5,
+                        color: "var(--text-secondary)",
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span
+                        className={`lane-dot ${laneDotClass(c.carril_triage, c.protegido)}`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {formatCarril(c.carril_triage)} —{" "}
+                        {formatArquetipo(c.arquetipo_id, c.arquetipo_etiqueta)}
+                      </span>
                     </div>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <span className="badge badge-blue">
@@ -569,25 +533,20 @@ export function AgendaView({
               </div>
             </>
           )}
-
-          {/* Detalle operativo y recorrido histórico del contrato seleccionado */}
-          <ClientVisualStage
-            detalle={selectedDetail}
-            loading={detailLoading}
-            error={detailError}
-            fechaCorte={fechaCorte}
-            showTrayecto={showTrayecto}
-            trayectoDias={trayectoDias}
-            trayectoLoading={trayectoLoading}
-            trayectoError={trayectoError}
-            onLoadTrayecto={onLoadTrayecto}
-            onHideTrayecto={onHideTrayecto}
-          />
         </div>
 
-        {/* Columna derecha: Tarjeta azul Gosti + Motivos + CRM/Guion + Gestión */}
+        {/* Columna derecha con pestañas: Gestionar | Actividad y Mapa | CRM y Motivos */}
         <ClientActionRail
           detalle={selectedDetail}
+          detailLoading={detailLoading}
+          detailError={detailError}
+          fechaCorte={fechaCorte}
+          showTrayecto={showTrayecto}
+          trayectoDias={trayectoDias}
+          trayectoLoading={trayectoLoading}
+          trayectoError={trayectoError}
+          onLoadTrayecto={onLoadTrayecto}
+          onHideTrayecto={onHideTrayecto}
           onGestionSaved={onGestionSaved}
         />
       </div>

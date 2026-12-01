@@ -20,6 +20,82 @@ function formatUplift(value: number | null | undefined): string {
   return `${sign}${value.toFixed(2)} pp`;
 }
 
+const LANE_VISUALS = [
+  { key: "SALUD_ACTIVO", color: "#DC2626", dotClass: "lane-salud" },
+  { key: "ESTRES_FLUJO", color: "#D97706", dotClass: "lane-estres" },
+  { key: "TELEMETRIA_CONTROL", color: "#4F46E5", dotClass: "lane-telemetria" },
+] as const;
+
+interface ValidationMetricBarProps {
+  label: string;
+  description: string;
+  soloPagos: number | null;
+  pagosYGps: number | null;
+  uplift?: number | null;
+  isAuc?: boolean;
+}
+
+function ValidationMetricBar({
+  label,
+  description,
+  soloPagos,
+  pagosYGps,
+  uplift,
+  isAuc = false,
+}: ValidationMetricBarProps) {
+  const formatVal = (v: number | null) => {
+    if (v === null || v === undefined) return "Pendiente de ingesta GPS";
+    return isAuc ? v.toFixed(4) : formatMetricRatio(v, "Sin dato");
+  };
+
+  const soloPct = soloPagos !== null ? Math.min(100, Math.max(2, soloPagos * 100)) : 0;
+  const gpsPct = pagosYGps !== null ? Math.min(100, Math.max(2, pagosYGps * 100)) : 0;
+
+  return (
+    <div className="bar-row">
+      <div className="bar-row-head">
+        <div>
+          <strong style={{ fontSize: 13 }}>{label}</strong>
+          <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{description}</div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          <span className="tabular-nums" style={{ fontWeight: 700, color: "var(--gosti-blue)" }}>
+            {formatVal(soloPagos)}
+          </span>
+          {pagosYGps !== null && (
+            <span className="badge badge-success tabular-nums" style={{ fontSize: 11 }}>
+              GPS: {formatVal(pagosYGps)}
+              {uplift !== undefined && uplift !== null ? ` (${formatUplift(uplift)})` : ""}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="bar-track" aria-hidden="true">
+        <div
+          className="bar-fill"
+          style={{
+            width: `${soloPct}%`,
+            backgroundColor: "var(--gosti-blue)",
+          }}
+        />
+      </div>
+
+      {pagosYGps !== null && (
+        <div className="bar-track" aria-hidden="true">
+          <div
+            className="bar-fill"
+            style={{
+              width: `${gpsPct}%`,
+              backgroundColor: "#059669",
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ResumenView({
   resumen,
   loading,
@@ -64,18 +140,60 @@ export function ResumenView({
         esc.contratos_silencio_gps_tecnico
       : null;
 
+  const totalEvaluados = resumen.total_contratos_evaluados;
+  const top20 = resumen.contratos_top_20;
+  const pctTop20 =
+    typeof top20 === "number" && typeof totalEvaluados === "number" && totalEvaluados > 0
+      ? ((top20 / totalEvaluados) * 100).toFixed(1)
+      : null;
+
+  const invisibles = resumen.alertas_invisibles_gps;
+  const pctInvisibles =
+    typeof invisibles === "number" && typeof top20 === "number" && top20 > 0
+      ? ((invisibles / top20) * 100).toFixed(1)
+      : null;
+
+  const laneEntries = LANE_VISUALS.map((l) => ({
+    ...l,
+    titulo: CARRIL_META[l.key]?.titulo ?? l.key,
+    val: resumen.distribucion_carriles?.[l.key] ?? null,
+  }));
+  const laneSum = laneEntries.every((e) => typeof e.val === "number")
+    ? laneEntries.reduce((acc, e) => acc + (e.val as number), 0)
+    : null;
+
   const m = resumen.metricas_validacion;
   const gpsPendiente =
     m.recall_top20_global_pagos_y_gps === null ||
     m.recall_top20_nuevos_pagos_y_gps === null;
 
+  const escudoBreakdown = esc
+    ? [
+        {
+          label: "Prepagado total (2/2 cuotas)",
+          val: esc.contratos_prepagado_total,
+          color: "#059669",
+        },
+        {
+          label: "Prepagado parcial (sem. 45)",
+          val: esc.contratos_prepagado_parcial_sem45,
+          color: "#2563EB",
+        },
+        {
+          label: "Silencio técnico GPS al día",
+          val: esc.contratos_silencio_gps_tecnico,
+          color: "#4F46E5",
+        },
+      ]
+    : [];
+
   return (
     <section aria-label="Resumen de cartera">
-      <div className="page-header">
+      <div className="page-header" style={{ alignItems: "center" }}>
         <div>
           <h1 className="page-title">Resumen de cartera</h1>
           <p className="page-subtitle">
-            Vista ejecutiva de cobertura, priorización y validación temporal al corte{" "}
+            Cobertura preventiva, segmentación operativa y evidencia temporal al corte{" "}
             <strong>{resumen.fecha_corte_inferencia}</strong>.
           </p>
         </div>
@@ -84,41 +202,43 @@ export function ResumenView({
         </span>
       </div>
 
-      {/* KPIs compactos */}
+      {/* Zona 1: Fila de Veredicto Ejecutivo (4 KPIs con acento semántico y proporciones) */}
       <div className="kpi-grid">
-        <div className="card kpi-card">
-          <div className="kv-label">Contratos evaluados</div>
-          <div className="kpi-value">
-            {formatCount(resumen.total_contratos_evaluados)}
+        <div className="card kpi-card kpi-accent-blue">
+          <div className="section-eyebrow">Contratos evaluados</div>
+          <div className="kpi-value tabular-nums">
+            {formatCount(totalEvaluados)}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
             {formatCount(resumen.total_cuotas_evaluadas)} cuotas en ventana
           </div>
         </div>
 
-        <div className="card kpi-card">
-          <div className="kv-label">Contratos priorizados (Top 20%)</div>
-          <div className="kpi-value" style={{ color: "var(--gosti-blue)" }}>
-            {formatCount(resumen.contratos_top_20)}
+        <div className="card kpi-card kpi-accent-red">
+          <div className="section-eyebrow">Priorizados (Top 20%)</div>
+          <div className="kpi-value tabular-nums" style={{ color: "#DC2626" }}>
+            {formatCount(top20)}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            Foco principal de gestión
+            {pctTop20 !== null ? `${pctTop20}% de la cartera` : "Foco principal de gestión"}
           </div>
         </div>
 
-        <div className="card kpi-card">
-          <div className="kv-label">Alertas invisibles GPS</div>
-          <div className="kpi-value">
-            {formatCount(resumen.alertas_invisibles_gps, "Pendiente de ingesta GPS")}
+        <div className="card kpi-card kpi-accent-indigo">
+          <div className="section-eyebrow">Alertas invisibles GPS</div>
+          <div className="kpi-value tabular-nums" style={{ color: "#4F46E5" }}>
+            {formatCount(invisibles, "Pendiente GPS")}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            Al día en pagos, detectadas por GPS
+            {pctInvisibles !== null
+              ? `${pctInvisibles}% del Top 20% · al día en pagos`
+              : "Al día en pagos, detectadas por GPS"}
           </div>
         </div>
 
-        <div className="card kpi-card">
-          <div className="kv-label">Contratos protegidos (Escudo)</div>
-          <div className="kpi-value" style={{ color: "var(--success-text)" }}>
+        <div className="card kpi-card kpi-accent-emerald">
+          <div className="section-eyebrow">Protegidos (Escudo)</div>
+          <div className="kpi-value tabular-nums" style={{ color: "#059669" }}>
             {formatCount(totalProtegidos, "Pendiente de cálculo")}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
@@ -127,185 +247,341 @@ export function ResumenView({
         </div>
       </div>
 
-      {/* Distribución por carril */}
-      <div className="card" style={{ padding: 18, marginBottom: 16 }}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 700 }}>
-          Distribución por carril de atención
-        </h2>
-        <div className="lanes-grid">
-          {["SALUD_ACTIVO", "ESTRES_FLUJO", "TELEMETRIA_CONTROL"].map((key) => {
-            const val = resumen.distribucion_carriles?.[key];
-            return (
-              <div
-                key={key}
-                style={{
-                  padding: 12,
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--gosti-border)",
-                  backgroundColor: "#F8FAFC",
-                }}
-              >
-                <div className="kv-label">{CARRIL_META[key]?.titulo ?? key}</div>
-                <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>
-                  {formatCount(val, "Pendiente de cálculo")}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Comparativa Solo Pagos vs Pagos + GPS */}
-      <div className="card" style={{ padding: 18, marginBottom: 16 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-            marginBottom: 10,
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-            Validación temporal: Solo Pagos frente a Pagos + GPS
-          </h2>
-          <span className="badge badge-blue">
-            {m.ventana_cortes_historicos}
-          </span>
-        </div>
-
-        {gpsPendiente && (
-          <div className="alert-banner info" style={{ marginBottom: 12 }}>
-            <Sparkles size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>
-              <strong>Métricas GPS aún no calculadas:</strong> los valores mostrados como &ldquo;Pendiente de ingesta GPS&rdquo; corresponden a datos aún no procesados sobre telemetría completa (no equivalen a cero).
-            </span>
+      {/* Zona 2: Gráficos visuales (Distribución por Carril + Evidencia 2.5x) */}
+      <div className="dashboard-2col">
+        <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <div>
+              <div className="section-eyebrow">Priorización operativa</div>
+              <h2 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+                Distribución por carril de atención
+              </h2>
+            </div>
+            {laneSum !== null && (
+              <span className="badge badge-neutral tabular-nums">
+                {laneSum} en Top 20%
+              </span>
+            )}
           </div>
-        )}
 
-        <div className="table-wrap" style={{ display: "block" }}>
-          <table className="agenda-table">
-            <thead>
-              <tr>
-                <th>Métrica de evaluación</th>
-                <th>Modelo Solo Pagos</th>
-                <th>Modelo Pagos + GPS</th>
-                <th>Diferencia (Uplift)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <strong>Recall@20% Global</strong>
-                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    Atrasos ≥ 7 días capturados en el Top 20%
+          {laneSum !== null && laneSum > 0 && (
+            <div
+              className="stacked-bar"
+              role="img"
+              aria-label={`Distribución por carril sobre ${laneSum} contratos`}
+            >
+              {laneEntries.map((item) => {
+                const widthPct = ((item.val as number) / laneSum) * 100;
+                return (
+                  <div
+                    key={item.key}
+                    style={{
+                      width: `${widthPct}%`,
+                      backgroundColor: item.color,
+                      height: "100%",
+                    }}
+                    title={`${item.titulo}: ${item.val} (${widthPct.toFixed(1)}%)`}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {laneEntries.map((item) => {
+              const sharePct =
+                typeof item.val === "number" && laneSum && laneSum > 0
+                  ? (item.val / laneSum) * 100
+                  : null;
+              return (
+                <div key={item.key} className="bar-row">
+                  <div className="bar-row-head">
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 600 }}>
+                      <span className={`lane-dot ${item.dotClass}`} aria-hidden="true" />
+                      {item.titulo}
+                    </span>
+                    <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                      {item.val === null
+                        ? "Pendiente de cálculo"
+                        : sharePct !== null
+                        ? `${item.val} (${sharePct.toFixed(1)}%)`
+                        : item.val}
+                    </span>
                   </div>
-                </td>
-                <td style={{ fontWeight: 600 }}>
-                  {formatMetricRatio(m.recall_top20_global_solo_pagos, "Sin dato")}
-                </td>
-                <td style={{ fontWeight: 600 }}>
-                  {formatMetricRatio(m.recall_top20_global_pagos_y_gps)}
-                </td>
-                <td>{formatUplift(m.uplift_global_pp)}</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>Recall@20% Nuevos Episodios</strong>
-                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    Contratos que venían &lt; 7 días de atraso
+                  <div className="bar-track" aria-hidden="true">
+                    <div
+                      className="bar-fill"
+                      style={{
+                        width: sharePct !== null ? `${Math.max(3, sharePct)}%` : "0%",
+                        backgroundColor: item.color,
+                      }}
+                    />
                   </div>
-                </td>
-                <td style={{ fontWeight: 600 }}>
-                  {formatMetricRatio(m.recall_top20_nuevos_solo_pagos, "Sin dato")}
-                </td>
-                <td style={{ fontWeight: 600 }}>
-                  {formatMetricRatio(m.recall_top20_nuevos_pagos_y_gps)}
-                </td>
-                <td>{formatUplift(m.uplift_nuevos_episodios_pp)}</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>ROC-AUC</strong>
-                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    Capacidad general de ordenamiento
-                  </div>
-                </td>
-                <td style={{ fontWeight: 600 }}>
-                  {m.roc_auc_solo_pagos !== null
-                    ? m.roc_auc_solo_pagos.toFixed(4)
-                    : "Sin dato"}
-                </td>
-                <td style={{ fontWeight: 600 }}>
-                  {m.roc_auc_pagos_y_gps !== null
-                    ? m.roc_auc_pagos_y_gps.toFixed(4)
-                    : "Pendiente de ingesta GPS"}
-                </td>
-                <td>—</td>
-              </tr>
-            </tbody>
-          </table>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* Hallazgo Bonus */}
-      {resumen.hallazgo_bonus && (
+        {/* Gráfico SVG comparativo del Hallazgo Bonus (2.5x) */}
         <div
-          className="card"
+          className="card kpi-accent-blue"
           style={{
             padding: 18,
-            borderColor: "#BFDBFE",
-            backgroundColor: "var(--gosti-sky-bg)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-            <Award size={18} color="var(--gosti-blue)" />
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-              Hallazgo clave: {resumen.hallazgo_bonus.titulo}
-            </h2>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: 8,
+            }}
+          >
+            <div>
+              <div className="section-eyebrow">Hallazgo clave · Evidencia histórica</div>
+              <h2
+                style={{
+                  margin: "2px 0 0",
+                  fontSize: 16,
+                  fontWeight: 700,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 7,
+                }}
+              >
+                <Award size={17} color="var(--gosti-blue)" style={{ flexShrink: 0 }} />
+                <span>{resumen.hallazgo_bonus?.titulo ?? "Paradoja de antigüedad y fragmentación"}</span>
+              </h2>
+            </div>
+            <span className="badge badge-danger tabular-nums" style={{ flexShrink: 0 }}>
+              Riesgo 2.5x
+            </span>
           </div>
-          <p style={{ margin: 0, fontSize: 14, color: "var(--text-primary)" }}>
-            {resumen.hallazgo_bonus.descripcion}
-          </p>
-        </div>
-      )}
 
-      {/* Desglose Escudo */}
-      {esc && (
-        <div className="card" style={{ padding: 16, marginTop: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <Shield size={16} color="var(--gosti-blue)" />
-            <strong style={{ fontSize: 14 }}>Detalle del Escudo Anti-Fricción</strong>
+          <div
+            style={{
+              padding: "10px 12px",
+              borderRadius: "var(--radius-sm)",
+              backgroundColor: "#F8FAFC",
+              border: "1px solid var(--gosti-border)",
+            }}
+          >
+            <svg
+              viewBox="0 0 460 132"
+              width="100%"
+              height="132"
+              role="img"
+              aria-label="Comparativa de riesgo: Cuotas 1 a 12 (10.25%) frente a Cuotas 53+ (25.83%), y 1 pago único (18.56%) frente a más de 1 pago parcial (46.55%)"
+            >
+              <text x="0" y="13" fontSize="10.5" fill="#64748B" fontWeight="700">
+                ATRASO ≥7 DÍAS POR ANTIGÜEDAD (2.5x)
+              </text>
+
+              <text x="0" y="33" fontSize="11" fill="#334155" fontWeight="600">
+                Cuotas 1–12
+              </text>
+              <rect x="122" y="22" width="248" height="13" rx="6.5" fill="#E2E8F0" />
+              <rect x="122" y="22" width={(10.25 / 50) * 248} height="13" rx="6.5" fill="#94A3B8" />
+              <text x="380" y="33" fontSize="11.5" fill="#0F172A" fontWeight="700">
+                10.25%
+              </text>
+
+              <text x="0" y="54" fontSize="11" fill="#334155" fontWeight="600">
+                Cuotas 53+
+              </text>
+              <rect x="122" y="43" width="248" height="13" rx="6.5" fill="#E2E8F0" />
+              <rect x="122" y="43" width={(25.83 / 50) * 248} height="13" rx="6.5" fill="#2563EB" />
+              <text x="380" y="54" fontSize="11.5" fill="#1D4ED8" fontWeight="700">
+                25.83%
+              </text>
+
+              <text x="0" y="81" fontSize="10.5" fill="#64748B" fontWeight="700">
+                RIESGO SEMANAL POR PAGO FRAGMENTADO (2.5x)
+              </text>
+
+              <text x="0" y="101" fontSize="11" fill="#334155" fontWeight="600">
+                1 pago único
+              </text>
+              <rect x="122" y="90" width="248" height="13" rx="6.5" fill="#E2E8F0" />
+              <rect x="122" y="90" width={(18.56 / 50) * 248} height="13" rx="6.5" fill="#94A3B8" />
+              <text x="380" y="101" fontSize="11.5" fill="#0F172A" fontWeight="700">
+                18.56%
+              </text>
+
+              <text x="0" y="122" fontSize="11" fill="#334155" fontWeight="600">
+                &gt;1 pago parcial
+              </text>
+              <rect x="122" y="111" width="248" height="13" rx="6.5" fill="#E2E8F0" />
+              <rect x="122" y="111" width={(46.55 / 50) * 248} height="13" rx="6.5" fill="#DC2626" />
+              <text x="380" y="122" fontSize="11.5" fill="#DC2626" fontWeight="700">
+                46.55%
+              </text>
+            </svg>
           </div>
-          <div className="kv-grid">
-            <div className="kv-item">
-              <span className="kv-label">Prepagado total (2/2)</span>
-              <span className="kv-value">
-                {formatCount(esc.contratos_prepagado_total)}
+
+          {resumen.hallazgo_bonus?.descripcion && (
+            <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.45 }}>
+              {resumen.hallazgo_bonus.descripcion}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Zona 3: Validación temporal y Desglose del Escudo Anti-Fricción */}
+      <div className="dashboard-2col">
+        <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <div className="section-eyebrow">Validación {m.esquema_validacion}</div>
+              <h2 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+                Capacidad predictiva: Solo Pagos
+              </h2>
+            </div>
+            <span className="badge badge-blue" style={{ fontSize: 11.5 }}>
+              {m.ventana_cortes_historicos}
+            </span>
+          </div>
+
+          {gpsPendiente && (
+            <div className="alert-banner info" style={{ padding: "8px 11px" }}>
+              <Sparkles size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span style={{ fontSize: 12 }}>
+                <strong>Pagos + GPS: Pendiente de ingesta GPS</strong> (no equivale a cero). Las barras muestran el desempeño base verificado de Solo Pagos.
               </span>
             </div>
-            <div className="kv-item">
-              <span className="kv-label">Prepagado parcial (sem. 45)</span>
-              <span className="kv-value">
-                {formatCount(esc.contratos_prepagado_parcial_sem45)}
-              </span>
-            </div>
-            <div className="kv-item">
-              <span className="kv-label">Silencio técnico GPS al día</span>
-              <span className="kv-value">
-                {formatCount(esc.contratos_silencio_gps_tecnico, "Pendiente de ingesta GPS")}
-              </span>
-            </div>
-            <div className="kv-item">
-              <span className="kv-label">Cuotas prepagadas en 0.0%</span>
-              <span className="kv-value">
-                {formatCount(esc.cuotas_prepagadas_csv_cero)}
-              </span>
-            </div>
+          )}
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <ValidationMetricBar
+              label="Recall@20% Global"
+              description="Atrasos ≥ 7 días capturados en el Top 20%"
+              soloPagos={m.recall_top20_global_solo_pagos}
+              pagosYGps={m.recall_top20_global_pagos_y_gps}
+              uplift={m.uplift_global_pp}
+            />
+            <ValidationMetricBar
+              label="Recall@20% Nuevos Episodios"
+              description="Contratos que venían < 7 días de atraso"
+              soloPagos={m.recall_top20_nuevos_solo_pagos}
+              pagosYGps={m.recall_top20_nuevos_pagos_y_gps}
+              uplift={m.uplift_nuevos_episodios_pp}
+            />
+            <ValidationMetricBar
+              label="ROC-AUC"
+              description="Capacidad general de ordenamiento"
+              soloPagos={m.roc_auc_solo_pagos}
+              pagosYGps={m.roc_auc_pagos_y_gps}
+              isAuc
+            />
           </div>
         </div>
-      )}
+
+        {/* Desglose Escudo Anti-Fricción */}
+        {esc && (
+          <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <div>
+                <div className="section-eyebrow">Protección contra cobranza innecesaria</div>
+                <h2
+                  style={{
+                    margin: "2px 0 0",
+                    fontSize: 16,
+                    fontWeight: 700,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 7,
+                  }}
+                >
+                  <Shield size={16} color="#059669" />
+                  Detalle del Escudo Anti-Fricción
+                </h2>
+              </div>
+              <span className="badge badge-success tabular-nums">
+                {totalProtegidos !== null ? `${totalProtegidos} protegidos` : "Pendiente"}
+              </span>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {escudoBreakdown.map((item) => {
+                const pct =
+                  typeof item.val === "number" && totalProtegidos && totalProtegidos > 0
+                    ? (item.val / totalProtegidos) * 100
+                    : null;
+                return (
+                  <div key={item.label} className="bar-row">
+                    <div className="bar-row-head">
+                      <span style={{ fontWeight: 600 }}>{item.label}</span>
+                      <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                        {item.val === null
+                          ? "Pendiente de ingesta GPS"
+                          : pct !== null
+                          ? `${item.val} (${pct.toFixed(0)}%)`
+                          : item.val}
+                      </span>
+                    </div>
+                    <div className="bar-track" aria-hidden="true">
+                      <div
+                        className="bar-fill"
+                        style={{
+                          width: pct !== null ? `${Math.max(4, pct)}%` : "0%",
+                          backgroundColor: item.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div
+              style={{
+                marginTop: "auto",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-sm)",
+                backgroundColor: "#F8FAFC",
+                border: "1px solid var(--gosti-border)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <span style={{ fontSize: 12.5, color: "var(--text-secondary)", fontWeight: 600 }}>
+                Cuotas prepagadas fijadas en 0.0%
+              </span>
+              <span className="badge badge-neutral tabular-nums">
+                {formatCount(esc.cuotas_prepagadas_csv_cero)} cuotas
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

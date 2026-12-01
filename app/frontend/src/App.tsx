@@ -62,6 +62,10 @@ export function App() {
   const [carteraLoading, setCarteraLoading] = useState(false);
 
   useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [section]);
+
+  useEffect(() => {
     const onExpired = () => {
       setToken(null);
       setShowLogin(true);
