@@ -893,6 +893,23 @@ export function AgendaView({
         );
         const sem = getContactSemaforoBadge(inspectedContract);
         const co = inspectedContract.contacto_optimo;
+        const pulso = inspectedContract.pulso_operativo;
+        const mainMotivo = inspectedContract.motivos_negocio?.[0] ?? null;
+        const gpsResumen =
+          inspectedContract.estado_gps === "SIN_SENAL"
+            ? "Sin señal GPS. No asumir inactividad"
+            : typeof pulso?.variacion_km_pct === "number"
+            ? `Variación km 7d vs 30d: ${pulso.variacion_km_pct > 0 ? "+" : ""}${pulso.variacion_km_pct.toFixed(1)}%`
+            : "Pendiente de ingesta GPS";
+        const crmElegibilidad =
+          sev.nivel === "VERDE"
+            ? "Apto para renovación y beneficios regulares en CRM."
+            : sev.nivel === "AMBAR"
+            ? "Preventivo: cuidar retención y validar beneficios en CRM."
+            : sev.nivel === "NARANJA"
+            ? "Evaluar acuerdo temprano o soporte técnico antes de restringir."
+            : "Condicionar nuevos beneficios en CRM y priorizar rescate.";
+
         return (
           <div
             className="semaforo-float-backdrop"
@@ -915,7 +932,7 @@ export function AgendaView({
                 }}
               >
                 <div>
-                  <div className="section-eyebrow">Semáforo del cliente</div>
+                  <div className="section-eyebrow">Severidad operativa · Scoring interno</div>
                   <h2
                     id="semaforo-float-title"
                     style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}
@@ -927,7 +944,7 @@ export function AgendaView({
                   ref={closeFloatBtnRef}
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  aria-label="Cerrar tarjeta de semáforo"
+                  aria-label="Cerrar tarjeta de severidad"
                   onClick={closeInspectedModal}
                   style={{ padding: 5, minHeight: 32 }}
                 >
@@ -958,6 +975,17 @@ export function AgendaView({
                 <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
                   {sev.descripcion}
                 </div>
+                {mainMotivo && (
+                  <div style={{ fontSize: 12, color: "var(--text-primary)" }}>
+                    <strong>Motivo clave:</strong> {mainMotivo}
+                  </div>
+                )}
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                  <strong>Telemetría:</strong> {gpsResumen}
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                  <strong>Criterio CRM:</strong> {crmElegibilidad}
+                </div>
               </div>
 
               <div
@@ -971,7 +999,7 @@ export function AgendaView({
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                   <strong style={{ fontSize: 13 }}>
-                    Contactabilidad: {sem.label}
+                    Contactabilidad (fricción vial): {sem.label}
                   </strong>
                   <span className="badge badge-neutral" style={{ fontSize: 11 }}>
                     {formatCanal(co?.canal_sugerido)}

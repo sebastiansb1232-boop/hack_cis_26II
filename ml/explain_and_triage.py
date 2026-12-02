@@ -155,14 +155,45 @@ def _prioridad_label(prob: float, rules: ReglasCobranza) -> str:
     return "BAJA"
 
 
-def _severidad_label(prob: float, rules: ReglasCobranza) -> str:
-    """Clasifica severidad de riesgo en Verde / Ámbar / Naranja / Rojo según umbrales."""
+def _severidad_label(
+    prob: float,
+    rules: ReglasCobranza,
+    row: pd.Series | None = None,
+    arquetipo_id: str = "",
+    protegido: bool = False,
+    alerta_invisible: bool = False,
+) -> str:
+    """Clasifica severidad compuesta (Pagos + GPS) en Verde / Ámbar / Naranja / Rojo."""
+    if protegido:
+        return "VERDE"
     u = rules.umbrales
-    if prob >= u.severidad_rojo_prob:
+    is_frag = False
+    has_caida_25 = False
+    has_caida_30 = False
+    bloqueo = False
+    if row is not None:
+        bloqueo = _safe_int(row.get("flag_bloqueo_activo_7d")) == 1
+        pagos_parc = row.get("pagos_parciales_ultima_cuota")
+        is_frag = (
+            (pd.notna(pagos_parc) and float(pagos_parc) > 1.0)
+            or _safe_int(row.get("cuotas_fraccionadas_30d")) > 0
+            or _safe_int(row.get("flag_fraccionada_en_curso")) == 1
+        )
+        var_km = row.get("variacion_km_pct")
+        if pd.notna(var_km):
+            has_caida_25 = float(var_km) <= -25.0
+            has_caida_30 = float(var_km) <= -30.0
+
+    if (
+        bloqueo
+        or arquetipo_id in {"UNIDAD_BLOQUEADA", "ALERTA_EVENTO_CRITICO"}
+        or (is_frag and has_caida_25)
+        or prob >= u.severidad_rojo_prob
+    ):
         return "ROJO"
-    if prob >= u.severidad_naranja_prob:
+    if is_frag or has_caida_30 or prob >= u.severidad_naranja_prob:
         return "NARANJA"
-    if prob >= u.severidad_ambar_prob:
+    if alerta_invisible or prob >= u.severidad_ambar_prob:
         return "AMBAR"
     return "VERDE"
 
@@ -515,7 +546,14 @@ def build_triage_and_explanations(
                 "arquetipo_id": arquetipo_id,
                 "arquetipo_etiqueta": arquetipo_etiqueta,
                 "prioridad": _prioridad_label(prob, rules),
-                "nivel_severidad": _severidad_label(prob, rules),
+                "nivel_severidad": _severidad_label(
+                    prob,
+                    rules,
+                    row=row,
+                    arquetipo_id=arquetipo_id,
+                    protegido=protegido,
+                    alerta_invisible=alerta_invisible,
+                ),
                 "tono_gestion": tono_gestion,
                 "estado_gps": estado_gps,
                 "bloqueo_activo": bool(bloqueo_activo),
