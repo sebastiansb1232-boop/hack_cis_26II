@@ -899,28 +899,84 @@ export function AgendaView({
         const mainMotivo = inspectedContract.motivos_negocio?.[0] ?? null;
         const gpsResumen =
           inspectedContract.estado_gps === "SIN_SENAL"
-            ? "Sin señal GPS. No asumir inactividad"
+            ? "Sin señal GPS"
             : typeof pulso?.variacion_km_pct === "number"
-            ? `Variación km 7d vs 30d: ${pulso.variacion_km_pct > 0 ? "+" : ""}${pulso.variacion_km_pct.toFixed(1)}%`
-            : "Pendiente de ingesta GPS";
-        const historialParts: string[] = [];
-        if (typeof res?.cuotas_pagadas === "number") {
-          historialParts.push(`${res.cuotas_pagadas} cuotas pagadas`);
-        }
-        if (typeof rp?.racha_puntual_semanas === "number") {
-          historialParts.push(`racha puntual ${rp.racha_puntual_semanas} sem`);
-        }
-        if (typeof rp?.atraso_ultima_cuota_dias === "number") {
-          historialParts.push(`último atraso ${rp.atraso_ultima_cuota_dias}d`);
-        }
-        if (typeof rp?.cuotas_fraccionadas_30d === "number" && rp.cuotas_fraccionadas_30d > 0) {
-          historialParts.push(`${rp.cuotas_fraccionadas_30d} fracc. (30d)`);
-        }
-        if (typeof res?.acuerdos_completados === "number" && res.acuerdos_completados > 0) {
-          historialParts.push(`${res.acuerdos_completados} acuerdos cumplidos`);
-        }
-        const historialResumen =
-          historialParts.length > 0 ? historialParts.join(" · ") : "Sin historial previo registrado";
+            ? `${pulso.variacion_km_pct > 0 ? "+" : ""}${pulso.variacion_km_pct.toFixed(1)}%`
+            : "Pendiente GPS";
+        const gpsLectura =
+          inspectedContract.estado_gps === "SIN_SENAL"
+            ? "No asumir inactividad"
+            : typeof pulso?.variacion_km_pct === "number"
+            ? pulso.variacion_km_pct <= -30
+              ? "Caída fuerte"
+              : pulso.variacion_km_pct <= -15
+              ? "Baja moderada"
+              : "Operación estable"
+            : "Sin dato";
+
+        const atrasoUlt = rp?.atraso_ultima_cuota_dias;
+        const historialRows: Array<{ label: string; value: string; status: string; tone?: string }> = [
+          {
+            label: "Cuotas pagadas",
+            value: typeof res?.cuotas_pagadas === "number" ? String(res.cuotas_pagadas) : "Sin dato",
+            status: inspectedContract.tramo_antiguedad || "—",
+          },
+          {
+            label: "Racha puntual",
+            value:
+              typeof rp?.racha_puntual_semanas === "number"
+                ? `${rp.racha_puntual_semanas} sem`
+                : "Sin dato",
+            status:
+              typeof rp?.racha_puntual_semanas === "number" && rp.racha_puntual_semanas >= 4
+                ? "Consistente"
+                : "Intermitente",
+          },
+          {
+            label: "Último atraso",
+            value: typeof atrasoUlt === "number" ? `${atrasoUlt} d` : "Sin dato",
+            status:
+              typeof atrasoUlt !== "number"
+                ? "Sin dato"
+                : atrasoUlt >= 7
+                ? "Mora ≥ 7d"
+                : atrasoUlt > 0
+                ? "Atraso leve"
+                : "Puntual",
+            tone:
+              typeof atrasoUlt === "number"
+                ? atrasoUlt >= 7
+                  ? "var(--danger-text)"
+                  : atrasoUlt > 0
+                  ? "var(--warn-text)"
+                  : "var(--success-text)"
+                : undefined,
+          },
+          {
+            label: "Fraccionadas (30d) / Parciales",
+            value: `${rp?.cuotas_fraccionadas_30d ?? "—"} / ${rp?.pagos_parciales_ultima_cuota ?? "—"}`,
+            status:
+              (rp?.cuotas_fraccionadas_30d ?? 0) > 0 || (rp?.pagos_parciales_ultima_cuota ?? 0) > 1
+                ? "Pago fragmentado"
+                : "Pago único",
+          },
+          {
+            label: "Acuerdos cumplidos",
+            value:
+              typeof res?.acuerdos_completados === "number"
+                ? String(res.acuerdos_completados)
+                : "Sin dato",
+            status:
+              typeof res?.acuerdos_completados === "number" && res.acuerdos_completados > 0
+                ? "Cumple acuerdos"
+                : "Sin historial",
+          },
+          {
+            label: "Pulso GPS (7d vs 30d)",
+            value: gpsResumen,
+            status: gpsLectura,
+          },
+        ];
         const crmElegibilidad =
           sev.nivel === "VERDE"
             ? "Apto para renovación y beneficios regulares en CRM."
@@ -1001,14 +1057,86 @@ export function AgendaView({
                   </div>
                 )}
                 <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                  <strong>Historial de pagos:</strong> {historialResumen}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                  <strong>Telemetría:</strong> {gpsResumen}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   <strong>Criterio CRM:</strong> {crmElegibilidad}
                 </div>
+              </div>
+
+              {/* Tabla compacta de historial de pagos y comportamiento operativo */}
+              <div
+                style={{
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--gosti-border)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    padding: "6px 10px",
+                    backgroundColor: "var(--gosti-surface-subtle)",
+                    borderBottom: "1px solid var(--gosti-border)",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Historial del conductor (pagos y operación)
+                </div>
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    fontSize: 12,
+                  }}
+                >
+                  <thead>
+                    <tr
+                      style={{
+                        borderBottom: "1px solid var(--gosti-border)",
+                        color: "var(--text-secondary)",
+                        fontSize: 11,
+                        textAlign: "left",
+                      }}
+                    >
+                      <th scope="col" style={{ padding: "5px 10px", fontWeight: 600 }}>Indicador</th>
+                      <th scope="col" style={{ padding: "5px 8px", fontWeight: 600 }}>Valor</th>
+                      <th scope="col" style={{ padding: "5px 10px", fontWeight: 600, textAlign: "right" }}>Lectura</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {historialRows.map((row) => (
+                      <tr
+                        key={row.label}
+                        style={{ borderBottom: "1px solid var(--gosti-border)" }}
+                      >
+                        <td style={{ padding: "5px 10px", color: "var(--text-secondary)" }}>
+                          {row.label}
+                        </td>
+                        <td
+                          className="tabular-nums"
+                          style={{
+                            padding: "5px 8px",
+                            fontWeight: 700,
+                            color: row.tone ?? "var(--text-primary)",
+                          }}
+                        >
+                          {row.value}
+                        </td>
+                        <td
+                          style={{
+                            padding: "5px 10px",
+                            textAlign: "right",
+                            color: row.tone ?? "var(--text-secondary)",
+                            fontWeight: row.tone ? 600 : 400,
+                          }}
+                        >
+                          {row.status}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
 
               <div
