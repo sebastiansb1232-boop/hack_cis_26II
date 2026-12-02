@@ -23,10 +23,12 @@ COMMERCIAL_BLOCKS: list[tuple[str, str, int, int]] = [
     ("17_19", "17:00-19:00", 17, 19),
 ]
 
-MANIPULATION_EVENTS = {
+DISCONNECTION_EVENTS = {
     "unplugged",
     "energía externa desconectada",
     "energia externa desconectada",
+}
+MANIPULATION_EVENTS = DISCONNECTION_EVENTS | {
     "posible manipulacion",
     "posible manipulación",
 }
@@ -266,6 +268,7 @@ def _empty_gps_row(
         "dias_sin_senal_30d": np.nan if has_api_error else 30.0,
         "max_offline_horas_14d": np.nan,
         "conteo_manipulacion_14d": 0 if not has_api_error else np.nan,
+        "conteo_desconexion_14d": 0 if not has_api_error else np.nan,
         "conteo_falla_tecnica_gps_14d": 0 if not has_api_error else np.nan,
         "conteo_crash_7d": 0,
         "eventos_salud_7d_lista": [],
@@ -361,6 +364,9 @@ def build_gps_features(
                 ev_7d = g_ev[g_ev["_ts_lima"] > win_7d_start]
                 row["conteo_manipulacion_14d"] = int(
                     ev_14d["_tipo_norm"].isin(MANIPULATION_EVENTS).sum()
+                )
+                row["conteo_desconexion_14d"] = int(
+                    ev_14d["_tipo_norm"].isin(DISCONNECTION_EVENTS).sum()
                 )
                 row["conteo_falla_tecnica_gps_14d"] = int(
                     ev_14d["_tipo_norm"].isin(TECH_FAIL_EVENTS).sum()
@@ -493,6 +499,7 @@ def build_gps_features(
             conteo_salud_14d = int(ev_14d["_tipo_norm"].isin(HEALTH_EVENTS).sum())
             conteo_riesgosa_14d = int(ev_14d["_tipo_norm"].isin(RISKY_DRIVING_EVENTS).sum())
             conteo_manip_14d = int(ev_14d["_tipo_norm"].isin(MANIPULATION_EVENTS).sum())
+            conteo_desconex_14d = int(ev_14d["_tipo_norm"].isin(DISCONNECTION_EVENTS).sum())
             conteo_falla_ev_14d = int(ev_14d["_tipo_norm"].isin(TECH_FAIL_EVENTS).sum())
             conteo_crash_7d, eventos_salud_7d_lista = _extract_health_events_7d(
                 ev_7d,
@@ -507,6 +514,7 @@ def build_gps_features(
             conteo_salud_14d = 0
             conteo_riesgosa_14d = 0
             conteo_manip_14d = 0
+            conteo_desconex_14d = 0
             conteo_falla_ev_14d = 0
             conteo_crash_7d = 0
             eventos_salud_7d_lista = []
@@ -545,6 +553,7 @@ def build_gps_features(
                 "dias_sin_senal_30d": dias_sin_senal_30d,
                 "max_offline_horas_14d": max_offline_horas_14d,
                 "conteo_manipulacion_14d": conteo_manip_14d,
+                "conteo_desconexion_14d": conteo_desconex_14d,
                 "conteo_falla_tecnica_gps_14d": conteo_falla_tecnica_14d,
                 "conteo_crash_7d": conteo_crash_7d,
                 "eventos_salud_7d_lista": eventos_salud_7d_lista,

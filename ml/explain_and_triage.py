@@ -106,13 +106,14 @@ def _assign_carril_and_arquetipo(
         return "TELEMETRIA_CONTROL", "UNIDAD_BLOQUEADA"
 
     manip = _safe_int(row.get("conteo_manipulacion_14d"))
+    desconexion = _safe_int(row.get("conteo_desconexion_14d"))
     max_offline = row.get("max_offline_horas_14d")
     offline_riesgo = (
         not is_silencio_tecnico
         and pd.notna(max_offline)
         and float(max_offline) >= u.offline_tecnico_horas
     )
-    if manip > 0 or offline_riesgo:
+    if desconexion > 0 or manip >= 1000 or offline_riesgo:
         return "TELEMETRIA_CONTROL", "SILENCIO_GPS_RIESGO"
 
     estado_gps = str(row.get("estado_gps", "SIN_SENAL"))
@@ -453,7 +454,19 @@ def build_triage_and_explanations(
         num_cuota_prox = (_safe_int(antiguedad, default=0) + 1) if pd.notna(antiguedad) else 1
 
         al_dia = _is_al_dia_en_pagos(row, rules.umbrales.max_atraso_al_dia_dias)
-        alerta_invisible = en_top_20 and al_dia and (estado_gps != "SIN_SENAL")
+        atraso_ult = row.get("atraso_ultima_cuota_dias")
+        sin_mora_7d = al_dia or (pd.notna(atraso_ult) and float(atraso_ult) < 7.0)
+        var_km_val = row.get("variacion_km_pct")
+        max_par_val = row.get("max_parada_horas_7d")
+        bat_val = row.get("bateria_ext_min_7d")
+        deterioro_gps = (
+            (pd.notna(var_km_val) and float(var_km_val) <= -25.0)
+            or (pd.notna(max_par_val) and float(max_par_val) >= rules.umbrales.parada_larga_horas)
+            or _safe_int(row.get("conteo_eventos_salud_14d")) > 0
+            or (pd.notna(bat_val) and float(bat_val) <= rules.umbrales.bateria_baja_volt)
+            or _safe_int(row.get("conteo_desconexion_14d")) > 0
+        )
+        alerta_invisible = en_top_20 and sin_mora_7d and (estado_gps != "SIN_SENAL") and deterioro_gps
         contacto_optimo = _build_contacto_optimo(row, estado_gps, rules)
         resiliencia = _build_resiliencia(row, arquetipo_id, rules)
         guia_servicios = _build_guia_servicios(arquetipo_id, rules)
