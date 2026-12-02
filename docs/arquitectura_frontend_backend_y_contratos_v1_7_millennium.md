@@ -1,7 +1,7 @@
 # El Dorado y Asociados — Arquitectura de comunicación frontend $\leftrightarrow$ backend y pipeline batch ML
 
-**Versión:** 1.7 (Congelada para ejecución) — Cloud Privado Autorizado + Login Obligatorio + Semáforo de Fricción Vial + Precisiones API v1 (`schema_version: "1.5"`) — 30 de noviembre de 2026  
-**Destino en el repositorio:** `docs/arquitectura_frontend_backend_Millennium.md`
+**Versión:** 1.7 (Actualizada al código vigente) — Cloud Privado Autorizado (Azure Blob + App Service + Render) + Login Obligatorio + Semáforo de Fricción Vial + `nivel_severidad` + Mapa Histórico Bajo Demanda (`schema_version: "1.5"`) — 2 de diciembre de 2026  
+**Destino en el repositorio:** `docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md`
 
 ---
 
@@ -13,7 +13,7 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 2. **Excel + caché de API en nube privada (nunca llamadas en vivo por clic).** El Excel y los artefactos procesados de la API se almacenan en el **volumen/disco privado** del backend en la nube. FastAPI **nunca** consulta `millenniumtracker.com` en tiempo de petición web (evita `429 too_many_requests` y latencia).
 3. **Autenticación obligatoria en la demo cloud.** Por instrucción directa de Millennium, **ningún dato puede quedar visible solo con tener la URL**. Todos los endpoints de datos exigen Bearer Token obtenido vía `POST /api/v1/auth/login` (credenciales en variables de entorno `DEMO_USER` y `DEMO_PASSWORD`, nunca en Git).
 4. **Contrato simplificado a 3 endpoints core + 2 JSON (`schema_version: "1.5"`).** El **Escudo Anti-Fricción** se integra como filtro (`solo_protegidos=true`) dentro de `alertas_cobranza.json` y `GET /api/v1/alertas`, reduciendo código de pegamento sin perder ninguna funcionalidad.
-5. **Privacidad desde la ingesta (sin mapas de rutas).** `lat`, `lng` y `address` se descartan al generar los Parquet. El frontend muestra métricas de actividad, franjas históricas y Semáforo de Fricción Vial, nunca mapas con coordenadas exactas. Al cerrar el evento se eliminan todos los datos de la nube (incluyendo snapshots/logs) y copias locales.
+5. **Privacidad desde la ingesta y mapa histórico bajo demanda (Ley N.° 29733):** `lat`, `lng` y `address` se descartan en `gps_tramos.parquet`, `gps_eventos.parquet`, `alertas_cobranza.json` y `GET /api/v1/alertas` (cero mapas globales de flota). El mapa histórico con OpenStreetMap/Leaflet está habilitado **únicamente bajo demanda para uso interno autenticado** sobre una sola unidad seleccionada (`GET /api/v1/contratos/{id}?incluir_trayecto=true&dias=7|14`), alimentado desde `trayectos_horarios.parquet` en Azure Blob privado `serving/` (o disco local), al corte `2026-11-01`, sin direcciones ni coordenadas textuales y separando tramos tras silencios GPS. Al cerrar el evento se eliminan todos los datos de la nube y copias locales.
 
 ---
 
@@ -55,11 +55,11 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 
 | Carpeta / Artefacto | Único escritor | Consumidores |
 | :--- | :--- | :--- |
-| `ingesta/fetch_gps.py`, `data/raw/gps_*.parquet`, `ingesta_log.json` | Rol 1 (Backend & Ingesta) | Rol 2 (Data & ML) |
+| `ingesta/fetch_gps.py`, `ingesta/fetch_trayectos.py`, `data/raw/gps_*.parquet`, `ingesta_log*.json` | Rol 1 (Backend & Ingesta) | Rol 2 (Data & ML) y Backend (`serving/trayectos_horarios.parquet`) |
 | `config/reglas_cobranza.json`, `mocks/*.json` | Rol 4 (Negocio & QA) | Roles 1, 2 y 3 |
-| `ml/**`, `outputs/evaluacion_predicciones.csv`, `data/serving/*.json` | Rol 2 (Data & ML) | Rol 1 (Backend) y Rol 4 (QA) |
-| `backend/app/main.py` (Auth + `/api/v1`) | Rol 1 (Backend & Ingesta) | Rol 3 (Frontend) |
-| `frontend/**` (Login + Consola Triage) | Rol 3 (Frontend & Integración) | Usuario final / Jurado |
+| `ml/**`, `outputs/evaluacion_predicciones.csv` (492), `outputs/predicciones_cuota.csv` (702), `data/serving/*.json` | Rol 2 (Data & ML) | Rol 1 (Backend) y Rol 4 (QA) |
+| `app/backend/` (`main.py`, `storage.py`, `config.py`) | Rol 1 (Backend & Ingesta) | Rol 3 (Frontend) |
+| `app/frontend/**` (Landing + Login + Consola Gosti) | Rol 3 (Frontend & Integración) | Usuario final / Jurado |
 
 ---
 
@@ -112,7 +112,8 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 * **Carril 2 (`ESTRES_FLUJO`):** `ESTRES_LIQUIDEZ` ($> 1$ pago parcial o `Fraccionada` con GPS activo normal), `RIESGO_INCUMPLIMIENTO` (atraso acumulado + caída operativa).
 * **Carril 3 (`TELEMETRIA_CONTROL`):** `SILENCIO_GPS_RIESGO` (`offline_duration`/`unplugged`/`Posible Manipulacion` + atraso), `UNIDAD_BLOQUEADA` (`bloqueo_activo == True`).
 * **Escudo Anti-Fricción (`protegido: true` dentro de `alertas_cobranza.json`):** `PREPAGADO_TOTAL` (2 contratos con `2/2` cuotas prepagadas), `PREPAGADO_PARCIAL_SEM45` (10 contratos con `1/2` cuota prepagada; sem. 46 activa), `SILENCIO_GPS_TECNICO` (sin señal pura al día en pagos).
-* **CSV obligatorio (`outputs/evaluacion_predicciones.csv`):** Exactamente 984 filas (`2–15 nov`), 0 nulos, probabilidades en $[0.0, 1.0]$ y `0.0` forzado **únicamente en las 14 filas prepagadas**.
+* **Clasificación aditiva `nivel_severidad` (parametrizada en `config/reglas_cobranza.json`):** `ROJO` ($\ge 0.80$), `NARANJA` ($[0.65, 0.80)$), `AMBAR` ($[0.35, 0.65)$) y `VERDE` ($< 0.35$). Campo opcional/aditivo en `alertas_cobranza.json` (con inferencia automática de respaldo en `app/backend/storage.py`); nunca modifica `probabilidad_atraso` ni las columnas de los CSVs oficiales.
+* **CSVs oficiales (`outputs/`):** Entregable 1 (`outputs/evaluacion_predicciones.csv`, **492 contratos** según ADR-0001, con `0.0` forzado en los `2` contratos `PREPAGADO_TOTAL`) y Entregable 2 (`outputs/predicciones_cuota.csv`, **702 cuotas** según ADR-0003 con ingesta incremental `2026-11-02` a `2026-11-08`).
 * **Candado `contacto_optimo` (Franja Histórica + Semáforo de Fricción Vial, `08:00–19:00` Lima):**
   * `ALTA` ($\ge 5$ días con reporte válido en el bloque), `MEDIA` (`2–4` días), `< 2` días o `SIN_SENAL` $\rightarrow$ `SIN_VENTANA_CONFIABLE`, `pct_tiempo_en_movimiento_franja: null` y `WHATSAPP_CORTO_1_DIGITO`.
   * **Semáforo:** Si confianza `ALTA`/`MEDIA`, `< 20%` movimiento y sin firma de congestión (`1–15 km/h`, `idle_duration`, `Frenado brusco`) $\rightarrow$ sugerencia tentativa `LLAMADA_PREVENTIVA` (Verde). Si hay alta fricción/congestión $\rightarrow$ `WHATSAPP_CORTO_1_DIGITO` (Ámbar, guion copiable). Nunca implica disponibilidad en vivo ni autoriza llamar en movimiento.
@@ -130,8 +131,10 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 | `POST /api/v1/auth/login` | Pública | `{"username": "...", "password": "..."}` | Valida contra `DEMO_USER` y `DEMO_PASSWORD` (env vars). Devuelve `{"access_token": "...", "token_type": "bearer"}` o `401`. |
 | `GET /api/v1/resumen` | **Bearer** | — | KPIs Top 20%, validación `Recall@20%` (**Global y Nuevos Episodios**), conteos del Escudo y Hallazgo Bonus. |
 | `GET /api/v1/alertas` | **Bearer** | `?solo_top20=true&carril=&franja=&canal=&alerta_invisible=&solo_protegidos=&motivo_proteccion=&q=` | Lista de los 492 contratos ordenada por riesgo. Alimenta la **Agenda Priorizada**, los **3 Carriles** y la pestaña **Escudo Anti-Fricción** (`solo_protegidos=true`). |
-| `GET /api/v1/contratos/{id_contrato}` | **Bearer** | — | Ficha Triage completa: pulso operativo, `contacto_optimo`, `resiliencia`, `guia_servicios_millennium`, 3 motivos SHAP, `meta_rescate` y guiones neutrales copiables. |
-| `PATCH /api/v1/contratos/{id_contrato}/gestion` | **Bearer** *(opcional)* | `{"estado": "contactado", "opcion_rescate": "...", "nota": "...", "agente": "Ana"}` | Guarda confirmación humana en memoria para la demo *Human-in-the-Loop* (temporal; se pierde al reiniciar). |
+| `GET /api/v1/contratos/{id_contrato}` | **Bearer** | `?incluir_trayecto=true&dias=7\|14` *(opcional)* | Ficha Triage completa (`nivel_severidad`, pulso operativo, `contacto_optimo`, `resiliencia`, `guia_servicios_millennium`, 3 motivos SHAP, `meta_rescate` y guiones neutrales copiables) + trayecto histórico bajo demanda para esa sola unidad desde `trayectos_horarios.parquet`. |
+| `PATCH /api/v1/contratos/{id_contrato}/gestion` | **Bearer** | `{"estado": "contactado", "opcion_rescate": "...", "nota": "...", "agente": "Ana"}` | Persiste la gestión humana *Human-in-the-Loop* en SQLite (`GESTIONES_DB_PATH`, p. ej. `/home/data/gestiones.db` en Azure) o memoria RAM como fallback. |
+| `GET /api/v1/admin/status` | **Bearer** | — | Diagnóstico booleano de presencia de insumos en el contenedor privado `raw/` de Azure Blob. |
+| `POST /api/v1/admin/reload` | **Bearer** | — | Recarga en caliente `alertas_cobranza.json`, `resumen_modelo.json` y caché de trayectos desde Azure Blob `serving/` (o disco) sin reiniciar App Service. |
 
 ### 5.2. Esquemas JSON congelados (`schema_version: "1.5"`)
 
@@ -148,6 +151,7 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
       "numero_cuota_proxima": 55,
       "tramo_antiguedad": "53+ (>12 meses)",
       "probabilidad_atraso": 0.84,
+      "nivel_severidad": "ROJO",
       "en_top_20": true,
       "alerta_invisible_gps": true,
       "protegido": false,
@@ -342,10 +346,11 @@ export const api = {
 };
 ```
 
-**Reglas UX obligatorias en Frontend (Rol 3):**
-1. **Puerta de Login obligatoria:** Si `auth.getToken()` es `null`, mostrar únicamente la tarjeta de Usuario + Contraseña (sin cargar ni exponer ningún dato de contratos).
-2. **Agenda Priorizada (nunca "en vivo"):** Pestañas `Prioridad alta | 08:00-11:00 | 11:00-14:00 | 14:00-17:00 | 17:00-19:00 | Solo WhatsApp` + pestaña **Escudo Anti-Fricción** (`solo_protegidos=true`). Mostrar siempre `Franja histórica sugerida · corte 01/11/2026`.
-3. **Cero `null` como `0` y cero mapas de rutas:** Mostrar badge **"Sin señal GPS — No asumir inactividad"** cuando `estado_gps === "SIN_SENAL"`, mostrar **"Pendiente de ingesta GPS"** mientras las métricas GPS estén en `null`, y marcar el checklist de servicios como **"Verificar elegibilidad en CRM interno"**.
+**Reglas UX vigentes en Frontend (`app/frontend/`):**
+1. **Landing pública + Puerta de Login obligatoria:** Si `auth.getToken()` es `null`, se permite únicamente la Landing informativa (`LandingView.tsx`, sin llamadas a `/resumen` ni `/alertas`) y la pantalla de acceso (`LoginView.tsx`) con Usuario + Contraseña.
+2. **Agenda Priorizada + Lupita de Semáforo (nunca "en vivo"):** 3 bandejas (`Por gestionar`, `Para luego`, `Protegidos`), filtros combinables (`Carril`, `Canal`, `Franja`, `Solo alerta GPS`, `Orden`), paginación y última columna sin título visible con botón de lupita por fila (y tarjeta móvil) que abre el modal flotante `"Semáforo del cliente"` con el badge `nivel_severidad` y el Semáforo de Contactabilidad. Mostrar siempre `Franja histórica sugerida · corte 01/11/2026`.
+3. **Cero `null` como `0` y mapa histórico solo bajo demanda:** Mostrar badge **"Sin señal GPS. No asumir inactividad"** cuando `estado_gps === "SIN_SENAL"`, mostrar **"Pendiente de ingesta GPS"** mientras las métricas GPS estén en `null`, marcar el checklist de servicios como **"Verificar elegibilidad en CRM interno"**, y cargar el mapa histórico OpenStreetMap/Leaflet únicamente bajo demanda para una sola unidad seleccionada (`?incluir_trayecto=true&dias=7|14`).
+4. **Separación visual `nivel_severidad` vs. Semáforo Anti-Ghosting:** `nivel_severidad` (`ROJO` / `NARANJA` / `AMBAR` / `VERDE`) se muestra con su propia insignia `.sev-badge` en `CarteraView.tsx`, `ClientActionRail.tsx` y la tarjeta flotante de `AgendaView.tsx`, diferenciada de las píldoras de contactabilidad (`Baja fricción` / `Alta fricción` / `Sin ventana GPS`).
 
 ---
 
