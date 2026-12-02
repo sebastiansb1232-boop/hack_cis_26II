@@ -44,13 +44,14 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
     let lastX = "";
     let lastY = "";
     let lastR = "";
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     const setVar = (el: HTMLDivElement, name: string, val: string, prev: string) => {
       if (val !== prev) el.style.setProperty(name, val);
       return val;
     };
 
-    const syncTrailToActiveGosti = () => {
+    const syncTrailOnce = () => {
       const backdrop = backdropRef.current;
       const target =
         activeSection === "inicio"
@@ -71,10 +72,40 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           lastR = setVar(backdrop, "--gosti-r", "0px", lastR);
         }
       }
-      rafId = window.requestAnimationFrame(syncTrailToActiveGosti);
     };
-    rafId = window.requestAnimationFrame(syncTrailToActiveGosti);
-    return () => window.cancelAnimationFrame(rafId);
+
+    if (reducedMotion) {
+      syncTrailOnce();
+      window.addEventListener("resize", syncTrailOnce);
+      return () => window.removeEventListener("resize", syncTrailOnce);
+    }
+
+    const tick = () => {
+      if (!document.hidden) {
+        syncTrailOnce();
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [activeSection]);
 
   useEffect(() => {
@@ -136,6 +167,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
   return (
     <div className={`landing-page landing-focus-${activeSection}`}>
+      <a href="#contenido-principal" className="skip-link">
+        Saltar al contenido principal
+      </a>
       <div ref={backdropRef} className="landing-hero-backdrop" aria-hidden="true">
         <FlickerGrid />
         <div className="landing-glow" />
@@ -144,6 +178,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       <header className="landing-nav">
         <a
           href="#inicio"
+          aria-label="Ir al inicio de Gosti"
           onClick={(e) => {
             e.preventDefault();
             scrollToSection("inicio");
@@ -158,6 +193,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <a
               key={sec.id}
               href={`#${sec.id}`}
+              aria-current={activeSection === sec.id ? "true" : undefined}
               className={activeSection === sec.id ? "active" : ""}
               onClick={(e) => {
                 e.preventDefault();
@@ -175,7 +211,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             className="landing-btn-primary"
             onClick={onEnterLogin}
           >
-            <Lock size={14} />
+            <Lock size={14} aria-hidden="true" />
             Iniciar sesión
           </button>
         </div>
@@ -190,67 +226,69 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
               key={sec.id}
               type="button"
               className={`scrollspy-item ${isActive ? "active" : ""}`}
+              aria-current={isActive ? "true" : undefined}
               onClick={() => scrollToSection(sec.id)}
               aria-label={`Ir a ${sec.label}`}
             >
               <span className="scrollspy-label">{sec.label}</span>
-              <span className="scrollspy-dot" />
+              <span className="scrollspy-dot" aria-hidden="true" />
             </button>
           );
         })}
       </aside>
 
-      <main
-        id="inicio"
-        className={`landing-hero landing-focus-block ${
-          activeSection === "inicio" ? "is-focused" : "is-dimmed"
-        }`}
-      >
-        <span className="landing-pill">
-          <Sparkles size={13} color="#38BDF8" />
-          EL DORADO Y ASOCIADOS · RETO MILLENNIUM
-        </span>
-
-        <h1 className="landing-title">
-          Conoce a <span>Gosti</span>
-        </h1>
-
-        <p className="landing-subtitle">
-          Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga de cobranza y evita el ghosting.
-        </p>
-
-        <div
-          className={`landing-orb-wrap ${
-            activeSection !== "inicio" ? "hero-gosti-exit" : ""
+      <main id="contenido-principal" tabIndex={-1}>
+        <section
+          id="inicio"
+          className={`landing-hero landing-focus-block ${
+            activeSection === "inicio" ? "is-focused" : "is-dimmed"
           }`}
         >
-          <img
-            ref={heroImgRef}
-            src="/gosti-hero.png"
-            alt="Mascota oficial de Gosti saludando"
-            className="landing-hero-img"
-          />
-        </div>
+          <span className="landing-pill">
+            <Sparkles size={13} color="#38BDF8" aria-hidden="true" />
+            EL DORADO Y ASOCIADOS · RETO MILLENNIUM
+          </span>
 
-        <div className="landing-cta-row">
-          <button
-            type="button"
-            className="landing-btn-primary landing-btn-lg"
-            onClick={onEnterLogin}
+          <h1 className="landing-title">
+            Conoce a <span>Gosti</span>
+          </h1>
+
+          <p className="landing-subtitle">
+            Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga de cobranza y evita el ghosting.
+          </p>
+
+          <div
+            className={`landing-orb-wrap ${
+              activeSection !== "inicio" ? "hero-gosti-exit" : ""
+            }`}
           >
-            Ingresar a Gosti
-            <ArrowRight size={16} />
-          </button>
-          <button
-            type="button"
-            className="landing-btn-outline landing-btn-lg"
-            onClick={() => scrollToSection("como-funciona")}
-          >
-            Descubre cómo funciona
-            <ArrowDown size={15} />
-          </button>
-        </div>
-      </main>
+            <img
+              ref={heroImgRef}
+              src="/gosti-hero.png"
+              alt="Mascota oficial de Gosti saludando"
+              className="landing-hero-img"
+            />
+          </div>
+
+          <div className="landing-cta-row">
+            <button
+              type="button"
+              className="landing-btn-primary landing-btn-lg"
+              onClick={onEnterLogin}
+            >
+              Ingresar a Gosti
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="landing-btn-outline landing-btn-lg"
+              onClick={() => scrollToSection("como-funciona")}
+            >
+              Descubre cómo funciona
+              <ArrowDown size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
 
       {/* Gosti acompañante alternado ("viene y va"): izquierda en #como-funciona, derecha en #privacidad */}
       <div
@@ -302,7 +340,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Sparkles size={18} color="#38BDF8" />
+              <Sparkles size={18} color="#38BDF8" aria-hidden="true" />
             </div>
             <h3>1. Priorización preventiva (Top 20%)</h3>
             <p>
@@ -317,7 +355,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Wifi size={18} color="#38BDF8" />
+              <Wifi size={18} color="#38BDF8" aria-hidden="true" />
             </div>
             <h3>2. Semáforo de Contactabilidad y 3 Carriles</h3>
             <p>
@@ -332,7 +370,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Shield size={18} color="#38BDF8" />
+              <Shield size={18} color="#38BDF8" aria-hidden="true" />
             </div>
             <h3>3. Escudo Anti-Fricción</h3>
             <p>
@@ -356,13 +394,13 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
             <div className="landing-feature-icon" style={{ marginBottom: 0 }}>
-              <ShieldCheck size={18} color="#38BDF8" />
+              <ShieldCheck size={18} color="#38BDF8" aria-hidden="true" />
             </div>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#FFFFFF" }}>
               Privacidad y cumplimiento Ley N.° 29733
             </h2>
           </div>
-          <p style={{ margin: 0, color: "#94A3B8", fontSize: 14, lineHeight: 1.6 }}>
+          <p style={{ margin: 0, color: "#CBD5E1", fontSize: 14, lineHeight: 1.6 }}>
             Gosti opera sobre datos procesados al corte en almacenamiento privado y exige autenticación obligatoria antes de consultar cualquier contrato. Nunca se exponen direcciones ni coordenadas en listados, y ningún silencio GPS se asume como inactividad.
           </p>
         </div>
@@ -404,10 +442,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             onClick={onEnterLogin}
           >
             <span>Ingresar a Gosti</span>
-            <ArrowRight size={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       </section>
+      </main>
 
       {/* Gosti en su carrito sobre el footer: solo visible cuando #cierre está en foco (1 Gosti a la vez) */}
       <div

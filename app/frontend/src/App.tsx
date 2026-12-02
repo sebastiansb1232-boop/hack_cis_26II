@@ -3,6 +3,12 @@ import { api, auth } from "./api/client";
 import { AgendaView, type AgendaFiltersState } from "./components/AgendaView";
 import { AyudaView } from "./components/AyudaView";
 import { CarteraView } from "./components/CarteraView";
+import {
+  ConsoleTourOverlay,
+  loadTourPreferences,
+  saveTourPreferences,
+  type TourPreferences,
+} from "./components/ConsoleTourOverlay";
 import { Layout, type NavSection } from "./components/Layout";
 import { LandingView } from "./components/LandingView";
 import { LoginView } from "./components/LoginView";
@@ -15,6 +21,21 @@ import type {
   HealthResponse,
   ResumenModelo,
 } from "./types/api";
+
+export type ThemeMode = "light" | "dark";
+
+function loadInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem("gosti_theme");
+    if (saved === "dark" || saved === "light") return saved;
+    if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+  } catch {
+    // Usar tema claro por defecto si localStorage no está disponible
+  }
+  return "light";
+}
 
 const DEFAULT_FILTERS: AgendaFiltersState = {
   tab: "por_gestionar",
@@ -114,14 +135,37 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const [profile, setProfile] = useState<OperatorProfile>(() => loadInitialProfile());
+  const [initialProfile] = useState<OperatorProfile>(() => loadInitialProfile());
+  const [profile, setProfile] = useState<OperatorProfile>(initialProfile);
+
+  // Tour visual superpuesto
+  const [tourPrefs, setTourPrefs] = useState<TourPreferences>(() => loadTourPreferences());
+  const [tourOpen, setTourOpen] = useState(false);
+  const hasTriggeredAutoTourRef = useRef(false);
+
+  // Tema claro / oscuro
+  const [theme, setTheme] = useState<ThemeMode>(() => loadInitialTheme());
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("gosti_theme", theme);
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
+  }, [theme]);
+
+  function handleToggleTheme() {
+    setTheme((curr) => (curr === "dark" ? "light" : "dark"));
+  }
 
   // Agenda
   const [filters, setFilters] = useState<AgendaFiltersState>(() => ({
     ...DEFAULT_FILTERS,
-    franja: loadInitialProfile().defaultShift,
-    sortBy: loadInitialProfile().defaultSort,
+    franja: initialProfile.defaultShift,
+    sortBy: initialProfile.defaultSort,
   }));
   const [agendaItems, setAgendaItems] = useState<AlertaContrato[]>([]);
   const [agendaLoading, setAgendaLoading] = useState(false);
@@ -138,6 +182,7 @@ export function App() {
   const [trayectoDias, setTrayectoDias] = useState<7 | 14>(7);
   const [trayectoLoading, setTrayectoLoading] = useState(false);
   const [trayectoError, setTrayectoError] = useState<string | null>(null);
+  const trayectoControllerRef = useRef<AbortController | null>(null);
 
   // Resumen & Cartera (cartera se carga bajo demanda al entrar en la pestaña)
   const [resumen, setResumen] = useState<ResumenModelo | null>(null);
@@ -146,6 +191,7 @@ export function App() {
   const [carteraAlertas, setCarteraAlertas] = useState<AlertaContrato[]>([]);
   const [protegidos, setProtegidos] = useState<AlertaContrato[]>([]);
   const [carteraLoading, setCarteraLoading] = useState(false);
+  const [carteraError, setCarteraError] = useState<string | null>(null);
 
   const [savedForLater, setSavedForLater] = useState<string[]>(() => {
     try {
@@ -176,7 +222,54 @@ export function App() {
   }, [section]);
 
   useEffect(() => {
+    if (!token) return;
+    if (hasTriggeredAutoTourRef.current) return;
+    hasTriggeredAutoTourRef.current = true;
+    if (!tourPrefs.completedFirstVisit || !tourPrefs.hideOnNextVisit) {
+      setSection("agenda");
+      setTourOpen(true);
+    }
+  }, [token, tourPrefs.completedFirstVisit, tourPrefs.hideOnNextVisit]);
+
+  function handleStartTour() {
+    setSection("agenda");
+    setTourOpen(true);
+  }
+
+  function handleCompleteTour(hideOnNextVisit: boolean) {
+    const next: TourPreferences = {
+      completedFirstVisit: true,
+      hideOnNextVisit,
+    };
+    setTourPrefs(next);
+    saveTourPreferences(next);
+    setTourOpen(false);
+  }
+
+  function handleDismissTour(hideOnNextVisit: boolean) {
+    if (!tourPrefs.completedFirstVisit) return;
+    const next: TourPreferences = {
+      ...tourPrefs,
+      hideOnNextVisit,
+    };
+    setTourPrefs(next);
+    saveTourPreferences(next);
+    setTourOpen(false);
+  }
+
+  function handleSetTourHideOnNextVisit(hide: boolean) {
+    const next: TourPreferences = {
+      ...tourPrefs,
+      hideOnNextVisit: hide,
+    };
+    setTourPrefs(next);
+    saveTourPreferences(next);
+  }
+
+  useEffect(() => {
     const onExpired = () => {
+      hasTriggeredAutoTourRef.current = false;
+      setTourOpen(false);
       setToken(null);
       setShowLogin(true);
       setSelectedId(null);
@@ -246,24 +339,32 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
   const fetchAgenda = useCallback(() => {
     if (!token) return;
     const controller = new AbortController();
     setAgendaLoading(true);
     setAgendaError(null);
 
+    const trimmedQuery = debouncedSearch.trim();
     const isProtegidos = filters.tab === "protegidos";
     const wantsAllPriorities =
       filters.prioridad !== "" ||
       filters.tab !== "por_gestionar" ||
-      searchQuery.trim() !== "";
+      trimmedQuery !== "";
 
     api
       .alertas(
         isProtegidos
           ? {
               solo_protegidos: true,
-              q: searchQuery.trim() || undefined,
+              q: trimmedQuery || undefined,
             }
           : {
               solo_top20: !wantsAllPriorities,
@@ -271,7 +372,7 @@ export function App() {
               franja: filters.franja || undefined,
               canal: filters.canal || undefined,
               alerta_invisible: filters.soloInvisible ? true : undefined,
-              q: searchQuery.trim() || undefined,
+              q: trimmedQuery || undefined,
             },
         controller.signal
       )
@@ -292,7 +393,7 @@ export function App() {
       .finally(() => setAgendaLoading(false));
 
     return () => controller.abort();
-  }, [token, filters, searchQuery]);
+  }, [token, filters, debouncedSearch]);
 
   useEffect(() => {
     if (!token) return;
@@ -304,11 +405,11 @@ export function App() {
     return fetchAgenda();
   }, [token, fetchAgenda]);
 
-  // Carga diferida de Cartera solo cuando el usuario navega a Cartera
-  useEffect(() => {
-    if (!token || section !== "cartera") return;
+  const fetchCartera = useCallback(() => {
+    if (!token) return;
     const controller = new AbortController();
     setCarteraLoading(true);
+    setCarteraError(null);
     Promise.all([
       api.alertas({ solo_top20: true }, controller.signal),
       api.alertas({ solo_protegidos: true }, controller.signal),
@@ -317,18 +418,35 @@ export function App() {
         setCarteraAlertas(topRes.items);
         setProtegidos(protRes.items);
       })
-      .catch(() => {
-        // Manejado silenciosamente si fue abortado
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setCarteraError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar el detalle de cartera y Escudo."
+        );
       })
       .finally(() => setCarteraLoading(false));
     return () => controller.abort();
-  }, [token, section]);
+  }, [token]);
+
+  // Carga diferida de Cartera solo cuando el usuario navega a Cartera
+  useEffect(() => {
+    if (!token || section !== "cartera") return;
+    return fetchCartera();
+  }, [token, section, fetchCartera]);
 
   // Cargar detalle del contrato seleccionado para el escenario visual y panel derecho
   useEffect(() => {
+    trayectoControllerRef.current?.abort();
+    trayectoControllerRef.current = null;
+    setTrayectoLoading(false);
+
     if (!token || !selectedId) {
       setSelectedDetail(null);
       setDetailError(null);
+      setShowTrayecto(false);
+      setTrayectoError(null);
       return;
     }
     const controller = new AbortController();
@@ -357,24 +475,39 @@ export function App() {
 
   async function handleLoadTrayecto(dias: 7 | 14) {
     if (!selectedId) return;
+    trayectoControllerRef.current?.abort();
+    const controller = new AbortController();
+    trayectoControllerRef.current = controller;
+
     setShowTrayecto(true);
     setTrayectoDias(dias);
     setTrayectoLoading(true);
     setTrayectoError(null);
     try {
-      const data = await api.contrato(selectedId, {
-        incluir_trayecto: true,
-        dias,
-      });
-      setSelectedDetail(data);
+      const data = await api.contrato(
+        selectedId,
+        {
+          incluir_trayecto: true,
+          dias,
+        },
+        controller.signal
+      );
+      if (!controller.signal.aborted) {
+        setSelectedDetail(data);
+      }
     } catch (err) {
+      if ((err as Error).name === "AbortError" || controller.signal.aborted) {
+        return;
+      }
       setTrayectoError(
         err instanceof Error
           ? err.message
           : "No se pudo consultar el recorrido histórico."
       );
     } finally {
-      setTrayectoLoading(false);
+      if (!controller.signal.aborted) {
+        setTrayectoLoading(false);
+      }
     }
   }
 
@@ -387,6 +520,10 @@ export function App() {
   }
 
   function handleLogout() {
+    trayectoControllerRef.current?.abort();
+    trayectoControllerRef.current = null;
+    hasTriggeredAutoTourRef.current = false;
+    setTourOpen(false);
     auth.logout();
     setToken(null);
     setShowLogin(false);
@@ -396,6 +533,7 @@ export function App() {
     setResumen(null);
     setCarteraAlertas([]);
     setProtegidos([]);
+    setCarteraError(null);
     setSessionMessage(null);
   }
 
@@ -448,6 +586,8 @@ export function App() {
             onSuccess={handleLoginSuccess}
             onBack={transitionToLanding}
             sessionMessage={sessionMessage}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
           />
         </div>
       </div>
@@ -467,6 +607,8 @@ export function App() {
       health={health}
       healthError={healthError}
       username={profile.displayName || auth.getUser() || "Gestor"}
+      theme={theme}
+      onToggleTheme={handleToggleTheme}
       onLogout={handleLogout}
     >
       {section === "agenda" && (
@@ -497,12 +639,13 @@ export function App() {
               sortBy: profile.defaultSort,
             });
             setSearchQuery("");
+            setDebouncedSearch("");
           }}
           onSelectContract={setSelectedId}
           onToggleSaveForLater={handleToggleSaveForLater}
           onOpenAyuda={() => setSection("ayuda")}
+          onStartTour={handleStartTour}
           onLoadTrayecto={handleLoadTrayecto}
-          onHideTrayecto={() => setShowTrayecto(false)}
           onGestionSaved={handleGestionSaved}
           onRetry={fetchAgenda}
         />
@@ -514,6 +657,8 @@ export function App() {
           protegidos={protegidos}
           resumen={resumen}
           loading={carteraLoading || resumenLoading}
+          error={carteraError}
+          onRetry={fetchCartera}
           onOpenLaneInAgenda={(carril) => {
             setFilters({
               ...DEFAULT_FILTERS,
@@ -549,7 +694,9 @@ export function App() {
         />
       )}
 
-      {section === "ayuda" && <AyudaView fechaCorte={fechaCorte} />}
+      {section === "ayuda" && (
+        <AyudaView fechaCorte={fechaCorte} onStartTour={handleStartTour} />
+      )}
 
       {section === "perfil" && (
         <PerfilView
@@ -559,12 +706,25 @@ export function App() {
           health={health}
           healthError={healthError}
           savedCount={savedForLater.length}
+          tourCompletedFirstVisit={tourPrefs.completedFirstVisit}
+          tourHideOnNextVisit={tourPrefs.hideOnNextVisit}
+          theme={theme}
           onSaveProfile={handleSaveProfile}
           onClearSavedForLater={handleClearSavedForLater}
+          onSetTourHideOnNextVisit={handleSetTourHideOnNextVisit}
+          onStartTour={handleStartTour}
+          onChangeTheme={setTheme}
           onLogout={handleLogout}
         />
       )}
     </Layout>
+    <ConsoleTourOverlay
+      open={tourOpen}
+      mandatory={!tourPrefs.completedFirstVisit}
+      initialHideOnNextVisit={tourPrefs.hideOnNextVisit}
+      onComplete={handleCompleteTour}
+      onDismiss={handleDismissTour}
+    />
     </div>
   );
 }

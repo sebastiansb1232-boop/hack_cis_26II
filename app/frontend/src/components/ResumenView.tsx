@@ -22,9 +22,9 @@ function formatUplift(value: number | null | undefined): string {
 }
 
 const LANE_VISUALS = [
-  { key: "SALUD_ACTIVO", color: "#DC2626", dotClass: "lane-salud" },
-  { key: "ESTRES_FLUJO", color: "#D97706", dotClass: "lane-estres" },
-  { key: "TELEMETRIA_CONTROL", color: "#4F46E5", dotClass: "lane-telemetria" },
+  { key: "SALUD_ACTIVO", color: "var(--kpi-red)", dotClass: "lane-salud" },
+  { key: "ESTRES_FLUJO", color: "var(--kpi-amber)", dotClass: "lane-estres" },
+  { key: "TELEMETRIA_CONTROL", color: "var(--kpi-indigo)", dotClass: "lane-telemetria" },
 ] as const;
 
 interface ValidationMetricBarProps {
@@ -88,7 +88,7 @@ function ValidationMetricBar({
             className="bar-fill"
             style={{
               width: `${gpsPct}%`,
-              backgroundColor: "#059669",
+              backgroundColor: "var(--kpi-emerald)",
             }}
           />
         </div>
@@ -105,12 +105,24 @@ export function ResumenView({
 }: ResumenViewProps) {
   if (loading && !resumen) {
     return (
-      <div className="card" style={{ padding: 36, textAlign: "center" }}>
-        <Loader2 size={24} color="var(--gosti-blue)" />
-        <p style={{ margin: "10px 0 0", color: "var(--text-secondary)" }}>
-          Cargando resumen ejecutivo...
-        </p>
-      </div>
+      <section aria-label="Resumen de cartera">
+        <div className="page-header" style={{ alignItems: "center" }}>
+          <h1 className="page-title">Resumen de cartera</h1>
+          <span className="badge badge-neutral">
+            <Loader2 size={13} className="icon-spin" aria-hidden="true" />
+            Cargando métricas...
+          </span>
+        </div>
+        <div className="kpi-grid">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="card kpi-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="skeleton-line" style={{ width: "55%" }} />
+              <div className="skeleton-line" style={{ width: "38%", height: 24 }} />
+              <div className="skeleton-line" style={{ width: "70%" }} />
+            </div>
+          ))}
+        </div>
+      </section>
     );
   }
 
@@ -118,7 +130,7 @@ export function ResumenView({
     return (
       <div className="alert-banner danger" role="alert" style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <AlertCircle size={18} />
+          <AlertCircle size={18} aria-hidden="true" />
           <span>{error}</span>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
@@ -173,17 +185,17 @@ export function ResumenView({
         {
           label: "Prepagado total (2/2 cuotas)",
           val: esc.contratos_prepagado_total,
-          color: "#059669",
+          color: "var(--kpi-emerald)",
         },
         {
           label: "Prepagado parcial (sem. 45)",
           val: esc.contratos_prepagado_parcial_sem45,
-          color: "#2563EB",
+          color: "var(--gosti-blue)",
         },
         {
           label: "Silencio técnico GPS al día",
           val: esc.contratos_silencio_gps_tecnico,
-          color: "#4F46E5",
+          color: "var(--kpi-indigo)",
         },
       ]
     : [];
@@ -215,7 +227,7 @@ export function ResumenView({
 
         <div className="card kpi-card kpi-accent-red">
           <div className="section-eyebrow">Priorizados (Top 20%)</div>
-          <div className="kpi-value tabular-nums" style={{ color: "#DC2626" }}>
+          <div className="kpi-value tabular-nums" style={{ color: "var(--kpi-red)" }}>
             {formatCount(top20)}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
@@ -225,7 +237,7 @@ export function ResumenView({
 
         <div className="card kpi-card kpi-accent-indigo">
           <div className="section-eyebrow">Alertas invisibles GPS</div>
-          <div className="kpi-value tabular-nums" style={{ color: "#4F46E5" }}>
+          <div className="kpi-value tabular-nums" style={{ color: "var(--kpi-indigo)" }}>
             {formatCount(invisibles, "Pendiente GPS")}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
@@ -237,7 +249,7 @@ export function ResumenView({
 
         <div className="card kpi-card kpi-accent-emerald">
           <div className="section-eyebrow">Protegidos (Escudo)</div>
-          <div className="kpi-value tabular-nums" style={{ color: "#059669" }}>
+          <div className="kpi-value tabular-nums" style={{ color: "var(--kpi-emerald)" }}>
             {formatCount(totalProtegidos, "Pendiente de cálculo")}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
@@ -379,7 +391,7 @@ export function ResumenView({
             style={{
               padding: "10px 12px",
               borderRadius: "var(--radius-sm)",
-              backgroundColor: "#F8FAFC",
+              backgroundColor: "var(--gosti-surface-subtle)",
               border: "1px solid var(--gosti-border)",
               marginTop: "auto",
             }}
@@ -391,47 +403,47 @@ export function ResumenView({
               role="img"
               aria-label="Comparativa de riesgo: Cuotas 1 a 12 (10.25%) frente a Cuotas 53+ (25.83%), y 1 pago único (18.56%) frente a más de 1 pago parcial (46.55%)"
             >
-              <text x="0" y="13" fontSize="10.5" fill="#64748B" fontWeight="700">
+              <text x="0" y="13" fontSize="10.5" fill="var(--text-muted)" fontWeight="700">
                 ATRASO ≥7 DÍAS POR ANTIGÜEDAD (2.5x)
               </text>
 
-              <text x="0" y="33" fontSize="11" fill="#334155" fontWeight="600">
+              <text x="0" y="33" fontSize="11" fill="var(--text-secondary)" fontWeight="600">
                 Cuotas 1–12
               </text>
-              <rect x="122" y="22" width="248" height="13" rx="6.5" fill="#E2E8F0" />
+              <rect x="122" y="22" width="248" height="13" rx="6.5" fill="var(--gosti-track)" />
               <rect x="122" y="22" width={(10.25 / 50) * 248} height="13" rx="6.5" fill="#94A3B8" />
-              <text x="380" y="33" fontSize="11.5" fill="#0F172A" fontWeight="700">
+              <text x="380" y="33" fontSize="11.5" fill="var(--text-primary)" fontWeight="700">
                 10.25%
               </text>
 
-              <text x="0" y="54" fontSize="11" fill="#334155" fontWeight="600">
+              <text x="0" y="54" fontSize="11" fill="var(--text-secondary)" fontWeight="600">
                 Cuotas 53+
               </text>
-              <rect x="122" y="43" width="248" height="13" rx="6.5" fill="#E2E8F0" />
-              <rect x="122" y="43" width={(25.83 / 50) * 248} height="13" rx="6.5" fill="#2563EB" />
-              <text x="380" y="54" fontSize="11.5" fill="#1D4ED8" fontWeight="700">
+              <rect x="122" y="43" width="248" height="13" rx="6.5" fill="var(--gosti-track)" />
+              <rect x="122" y="43" width={(25.83 / 50) * 248} height="13" rx="6.5" fill="var(--gosti-blue)" />
+              <text x="380" y="54" fontSize="11.5" fill="var(--gosti-blue-text)" fontWeight="700">
                 25.83%
               </text>
 
-              <text x="0" y="81" fontSize="10.5" fill="#64748B" fontWeight="700">
+              <text x="0" y="81" fontSize="10.5" fill="var(--text-muted)" fontWeight="700">
                 RIESGO SEMANAL POR PAGO FRAGMENTADO (2.5x)
               </text>
 
-              <text x="0" y="101" fontSize="11" fill="#334155" fontWeight="600">
+              <text x="0" y="101" fontSize="11" fill="var(--text-secondary)" fontWeight="600">
                 1 pago único
               </text>
-              <rect x="122" y="90" width="248" height="13" rx="6.5" fill="#E2E8F0" />
+              <rect x="122" y="90" width="248" height="13" rx="6.5" fill="var(--gosti-track)" />
               <rect x="122" y="90" width={(18.56 / 50) * 248} height="13" rx="6.5" fill="#94A3B8" />
-              <text x="380" y="101" fontSize="11.5" fill="#0F172A" fontWeight="700">
+              <text x="380" y="101" fontSize="11.5" fill="var(--text-primary)" fontWeight="700">
                 18.56%
               </text>
 
-              <text x="0" y="122" fontSize="11" fill="#334155" fontWeight="600">
+              <text x="0" y="122" fontSize="11" fill="var(--text-secondary)" fontWeight="600">
                 &gt;1 pago parcial
               </text>
-              <rect x="122" y="111" width="248" height="13" rx="6.5" fill="#E2E8F0" />
-              <rect x="122" y="111" width={(46.55 / 50) * 248} height="13" rx="6.5" fill="#DC2626" />
-              <text x="380" y="122" fontSize="11.5" fill="#DC2626" fontWeight="700">
+              <rect x="122" y="111" width="248" height="13" rx="6.5" fill="var(--gosti-track)" />
+              <rect x="122" y="111" width={(46.55 / 50) * 248} height="13" rx="6.5" fill="var(--kpi-red)" />
+              <text x="380" y="122" fontSize="11.5" fill="var(--kpi-red)" fontWeight="700">
                 46.55%
               </text>
             </svg>
@@ -522,7 +534,7 @@ export function ResumenView({
                     gap: 7,
                   }}
                 >
-                  <Shield size={16} color="#059669" />
+                  <Shield size={16} color="var(--kpi-emerald)" />
                   Detalle del Escudo Anti-Fricción
                 </h2>
               </div>
@@ -568,7 +580,7 @@ export function ResumenView({
                 marginTop: "auto",
                 padding: "10px 12px",
                 borderRadius: "var(--radius-sm)",
-                backgroundColor: "#F8FAFC",
+                backgroundColor: "var(--gosti-surface-subtle)",
                 border: "1px solid var(--gosti-border)",
                 display: "flex",
                 justifyContent: "space-between",
