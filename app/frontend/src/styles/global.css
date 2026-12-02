@@ -2010,6 +2010,14 @@ button {
   color: #F8FAFC;
 }
 
+.landing-section-sub {
+  margin: 12px auto 0;
+  max-width: 620px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #94A3B8;
+}
+
 .landing-grid {
   position: relative;
   display: grid;
@@ -2026,6 +2034,19 @@ button {
   border-top: 1.5px dashed rgba(56, 189, 248, 0.35);
   pointer-events: none;
   z-index: 0;
+}
+
+.landing-grid-plain::before {
+  display: none;
+}
+
+.landing-impact-kpi {
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #38BDF8;
+  margin-bottom: 6px;
 }
 
 .landing-feature-card {

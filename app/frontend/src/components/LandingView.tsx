@@ -4,11 +4,14 @@ import {
   ArrowRight,
   CalendarCheck,
   Car,
+  CreditCard,
   Gauge,
   Lock,
   Route,
   ShieldCheck,
+  TrendingUp,
   UserCheck,
+  Zap,
 } from "lucide-react";
 import { FlickerGrid } from "./FlickerGrid";
 import { GostiCarSprite } from "./GostiCarSprite";
@@ -18,11 +21,17 @@ interface LandingViewProps {
   onEnterLogin: () => void;
 }
 
-type LandingSectionId = "inicio" | "como-funciona" | "privacidad" | "cierre";
+type LandingSectionId =
+  | "inicio"
+  | "como-funciona"
+  | "modelo"
+  | "privacidad"
+  | "cierre";
 
 const NAV_SECTIONS: Array<{ id: LandingSectionId; label: string }> = [
   { id: "inicio", label: "Inicio" },
   { id: "como-funciona", label: "Cómo funciona" },
+  { id: "modelo", label: "Modelo" },
   { id: "privacidad", label: "Privacidad" },
 ];
 
@@ -58,9 +67,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       const target =
         activeSection === "inicio"
           ? heroImgRef.current
-          : activeSection === "como-funciona"
+          : activeSection === "como-funciona" || activeSection === "privacidad"
           ? companionLeftRef.current
-          : activeSection === "privacidad"
+          : activeSection === "modelo"
           ? companionRightRef.current
           : footerImgRef.current;
 
@@ -307,10 +316,12 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           </div>
         </section>
 
-      {/* Gosti acompañante alternado ("viene y va"): izquierda en #como-funciona, derecha en #privacidad */}
+      {/* Gosti acompañante alternado ("viene y va"): izquierda en #como-funciona y #privacidad, derecha en #modelo */}
       <div
         className={`gosti-companion gosti-companion-left ${
-          activeSection === "como-funciona" ? "is-active" : ""
+          activeSection === "como-funciona" || activeSection === "privacidad"
+            ? "is-active"
+            : ""
         }`}
         aria-hidden="true"
       >
@@ -324,7 +335,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
 
       <div
         className={`gosti-companion gosti-companion-right ${
-          activeSection === "privacidad" ? "is-active" : ""
+          activeSection === "modelo" ? "is-active" : ""
         }`}
         aria-hidden="true"
       >
@@ -392,6 +403,71 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <h3>3. Perfil Operativo y Guía de Gestión</h3>
             <p>
               Resume cada contrato en un expediente accionable: arquetipo y resiliencia del conductor, motivos explicables, ruta histórica bajo demanda, checklist de servicios en CRM y guion de rescate listo para gestionar.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section
+        id="modelo"
+        className={`landing-section landing-section-full landing-focus-block ${
+          activeSection === "modelo" ? "is-focused" : "is-dimmed"
+        }`}
+      >
+        <div className="landing-section-head">
+          <span className="landing-pill">MODELO DE NEGOCIO E IMPACTO</span>
+          <h2>Suscripción mensual por vehículo activo</h2>
+          <p className="landing-section-sub">
+            Dos días parado rompen la semana del conductor; una sola cuota rescatada a tiempo cubre meses del servicio.
+          </p>
+        </div>
+
+        <div className="landing-grid landing-grid-plain">
+          <article
+            data-reveal-id="biz-1"
+            className={`landing-feature-card reveal-card reveal-left ${
+              revealed["biz-1"] ? "is-visible" : ""
+            }`}
+          >
+            <div className="landing-feature-icon">
+              <CreditCard size={18} color="#38BDF8" aria-hidden="true" />
+            </div>
+            <div className="landing-impact-kpi tabular-nums">SaaS B2B</div>
+            <h3>Tarifa por unidad activa</h3>
+            <p>
+              Modelo mensual escalable al tamaño real de la flota arrendada, sobre los datos de cuotas y telemetría que la operación ya genera, sin hardware adicional.
+            </p>
+          </article>
+
+          <article
+            data-reveal-id="biz-2"
+            className={`landing-feature-card reveal-card reveal-up ${
+              revealed["biz-2"] ? "is-visible" : ""
+            }`}
+          >
+            <div className="landing-feature-icon">
+              <TrendingUp size={18} color="#38BDF8" aria-hidden="true" />
+            </div>
+            <div className="landing-impact-kpi tabular-nums">Hasta 3.5×</div>
+            <h3>Más acierto en el 20% crítico</h3>
+            <p>
+              Concentra la gestión en el quintil de mayor riesgo por cuota y contrato, capturando alertas tempranas incluso en conductores que venían puntuales.
+            </p>
+          </article>
+
+          <article
+            data-reveal-id="biz-3"
+            className={`landing-feature-card reveal-card reveal-right ${
+              revealed["biz-3"] ? "is-visible" : ""
+            }`}
+          >
+            <div className="landing-feature-icon">
+              <Zap size={18} color="#38BDF8" aria-hidden="true" />
+            </div>
+            <div className="landing-impact-kpi tabular-nums">−80%</div>
+            <h3>Menor carga operativa</h3>
+            <p>
+              Reemplaza barridos masivos por una agenda priorizada fuera de horas de tráfico, cuidando el tiempo del gestor y la relación con el conductor.
             </p>
           </article>
         </div>
