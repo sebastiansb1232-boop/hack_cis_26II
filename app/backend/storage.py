@@ -192,6 +192,7 @@ class DataStore:
         self.resumen: dict[str, Any] = {}
         self.alertas: list[dict[str, Any]] = []
         self.alertas_by_id: dict[str, dict[str, Any]] = {}
+        self.trayectos_by_id: dict[str, dict[str, Any]] = {}
         self.loaded_at: str | None = None
         self.loaded_from: str = settings.data_source
         self.gestiones = GestionRepository(settings.gestiones_db_path)
@@ -199,6 +200,7 @@ class DataStore:
 
     def reload(self) -> dict[str, Any]:
         loaded_from = self.settings.data_source
+        trayectos_raw: dict[str, Any] = {}
         if self.settings.data_source == "azure_blob":
             try:
                 resumen = _read_azure_blob_json(
@@ -215,6 +217,27 @@ class DataStore:
                     _write_cache_json(self.settings.cache_dir, "resumen_modelo.json", resumen)
                 if alertas_raw:
                     _write_cache_json(self.settings.cache_dir, "alertas_cobranza.json", alertas_raw)
+                try:
+                    trayectos_raw = _read_azure_blob_json(
+                        self.settings.azure_connection_string,
+                        self.settings.azure_blob_container,
+                        "trayectos_historicos.json",
+                    )
+                    if trayectos_raw:
+                        _write_cache_json(
+                            self.settings.cache_dir,
+                            "trayectos_historicos.json",
+                            trayectos_raw,
+                        )
+                except Exception as exc:
+                    logger.warning(
+                        "Fallo temporal leyendo trayectos_historicos.json en Azure Blob (%s); intentando caché local",
+                        exc,
+                    )
+                    if (self.settings.cache_dir / "trayectos_historicos.json").exists():
+                        trayectos_raw = _read_local_json(
+                            self.settings.cache_dir, "trayectos_historicos.json"
+                        )
             except Exception as exc:
                 logger.warning(
                     "Fallo temporal leyendo Azure Blob (%s); usando caché persistente en disco",
@@ -222,14 +245,35 @@ class DataStore:
                 )
                 resumen = _read_local_json(self.settings.cache_dir, "resumen_modelo.json")
                 alertas_raw = _read_local_json(self.settings.cache_dir, "alertas_cobranza.json")
+                if (self.settings.cache_dir / "trayectos_historicos.json").exists():
+                    trayectos_raw = _read_local_json(
+                        self.settings.cache_dir, "trayectos_historicos.json"
+                    )
                 loaded_from = "disk_cache_fallback"
         else:
             resumen = _read_local_json(self.settings.data_dir, "resumen_modelo.json")
             alertas_raw = _read_local_json(self.settings.data_dir, "alertas_cobranza.json")
+            if (self.settings.data_dir / "trayectos_historicos.json").exists():
+                trayectos_raw = _read_local_json(
+                    self.settings.data_dir, "trayectos_historicos.json"
+                )
 
         raw_items = alertas_raw.get("items", [])
         if not isinstance(raw_items, list):
             raw_items = []
+
+        raw_trayectos = (
+            trayectos_raw.get("by_contrato") if isinstance(trayectos_raw, dict) else None
+        )
+        if not isinstance(raw_trayectos, dict):
+            raw_trayectos = {
+                k: v
+                for k, v in (trayectos_raw or {}).items()
+                if isinstance(v, dict) and "disponible" in v
+            }
+        trayectos_index = {
+            str(k): v for k, v in raw_trayectos.items() if isinstance(v, dict)
+        }
 
         # No sobrescribir datos vivos en RAM si la recarga devolvió vacío
         with self._lock:
@@ -259,23 +303,31 @@ class DataStore:
             self.resumen = resumen
             self.alertas = sorted_items
             self.alertas_by_id = index
+            self.trayectos_by_id = trayectos_index
             self.schema_version = schema_version
             self.loaded_at = datetime.now(timezone.utc).isoformat()
             self.loaded_from = loaded_from
 
         logger.info(
-            "DataStore cargado: source=%s mode=%s contratos=%d schema=%s",
+            "DataStore cargado: source=%s mode=%s contratos=%d trayectos=%d schema=%s",
             loaded_from,
             self.settings.data_mode,
             len(sorted_items),
+            len(trayectos_index),
             schema_version,
         )
         return {
             "source": loaded_from,
             "data_mode": self.settings.data_mode,
             "total_contratos": len(sorted_items),
+            "total_trayectos": len(trayectos_index),
             "loaded_at": self.loaded_at,
         }
+
+    def get_trayecto(self, id_contrato: str) -> dict[str, Any] | None:
+        """Devuelve el trayecto histórico precomputado de una sola unidad (uso bajo demanda)."""
+        with self._lock:
+            return self.trayectos_by_id.get(id_contrato)
 
     def status_snapshot(self, *, check_raw: bool = False) -> dict[str, Any]:
         with self._lock:
@@ -284,6 +336,7 @@ class DataStore:
                 "data_mode": self.settings.data_mode,
                 "loaded_from": self.loaded_from,
                 "total_contratos": len(self.alertas),
+                "total_trayectos": len(self.trayectos_by_id),
                 "loaded_at": self.loaded_at,
                 "gestiones_backend": self.gestiones.backend_type,
                 "azure_raw_inventory": _check_azure_raw_inventory(

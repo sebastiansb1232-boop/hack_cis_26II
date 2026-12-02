@@ -54,13 +54,21 @@ def _format_contract(
     *,
     include_trayecto: bool = False,
     dias: int = 7,
+    trayecto_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Devuelve copia segura del contrato: bloquea coordenadas/direcciones en listados."""
     result = {k: v for k, v in item.items() if k not in FORBIDDEN_LIST_KEYS}
     result["gestion_humana"] = gestion
 
     if include_trayecto:
-        trayecto = item.get("trayecto_historico")
+        embedded = item.get("trayecto_historico")
+        if isinstance(embedded, dict) and embedded.get("disponible"):
+            trayecto = embedded
+        elif isinstance(trayecto_override, dict):
+            trayecto = trayecto_override
+        else:
+            trayecto = embedded
+
         if isinstance(trayecto, dict):
             safe_dias = max(1, min(14, int(dias)))
             if trayecto.get("disponible"):
@@ -92,10 +100,12 @@ def _filter_trayecto_by_dias(trayecto: dict[str, Any], dias: int) -> dict[str, A
         for e in (trayecto.get("eventos") or [])
         if str(e.get("timestamp_lima", ""))[:10] >= desde_iso
     ]
+    puntos_incluidos = sum(len(s.get("puntos") or []) for s in segmentos)
     return {
         **trayecto,
         "dias_consultados": dias,
         "rango_desde": desde_iso,
+        "puntos_incluidos": puntos_incluidos,
         "segmentos": segmentos,
         "eventos": eventos,
     }
@@ -273,6 +283,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not item:
             raise ApiError(404, "NOT_FOUND", f"Contrato {id_contrato} no encontrado")
         gestion = store.gestiones.get(id_contrato)
+        trayecto_override = store.get_trayecto(id_contrato) if incluir_trayecto else None
         return {
             "schema_version": store.schema_version,
             **_format_contract(
@@ -280,6 +291,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 gestion,
                 include_trayecto=incluir_trayecto,
                 dias=dias,
+                trayecto_override=trayecto_override,
             ),
         }
 

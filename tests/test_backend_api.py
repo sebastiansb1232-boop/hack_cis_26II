@@ -206,3 +206,126 @@ def test_trayecto_dias_filter(client: TestClient):
     assert trayecto["dias_consultados"] == 2
     assert trayecto["rango_desde"] == "2026-10-31"
     assert all(s["fecha"] >= "2026-10-31" for s in trayecto["segmentos"])
+
+
+def test_external_trayectos_historicos_serving(tmp_path: Path):
+    import json
+
+    serving_dir = tmp_path / "serving"
+    serving_dir.mkdir()
+    (serving_dir / "resumen_modelo.json").write_text(
+        json.dumps({"schema_version": "1.5", "total_contratos": 1}),
+        encoding="utf-8",
+    )
+    (serving_dir / "alertas_cobranza.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.5",
+                "items": [
+                    {
+                        "id_contrato": "CLI99999",
+                        "codigo_unidad": "UNIT999",
+                        "probabilidad_atraso": 0.91,
+                        "en_top_20": True,
+                        "protegido": False,
+                        "carril_triage": "TELEMETRIA_CONTROL",
+                        "contacto_optimo": {
+                            "franja_horaria": "14:00-17:00",
+                            "canal_sugerido": "WhatsApp",
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (serving_dir / "trayectos_historicos.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.5",
+                "fecha_corte": "2026-11-01",
+                "total_contratos": 1,
+                "by_contrato": {
+                    "CLI99999": {
+                        "disponible": True,
+                        "fecha_corte": "2026-11-01",
+                        "dias_consultados": 14,
+                        "rango_desde": "2026-10-19",
+                        "rango_hasta": "2026-11-01",
+                        "puntos_incluidos": 4,
+                        "max_puntos": 1200,
+                        "gps_spike_excluidos": 0,
+                        "nota_privacidad": "Uso interno autenticado.",
+                        "segmentos": [
+                            {
+                                "id": "seg-old",
+                                "fecha": "2026-10-20",
+                                "hora_inicio": "08:00",
+                                "hora_fin": "08:20",
+                                "tipo": "drive",
+                                "distancia_km": 4.2,
+                                "duracion_min": 20,
+                                "velocidad_prom_kmh": 12.6,
+                                "unido_tras_silencio": False,
+                                "puntos": [[-12.0464, -77.0428], [-12.05, -77.04]],
+                            },
+                            {
+                                "id": "seg-new",
+                                "fecha": "2026-10-30",
+                                "hora_inicio": "10:00",
+                                "hora_fin": "10:30",
+                                "tipo": "drive",
+                                "distancia_km": 6.5,
+                                "duracion_min": 30,
+                                "velocidad_prom_kmh": 13.0,
+                                "unido_tras_silencio": True,
+                                "puntos": [[-12.06, -77.03], [-12.07, -77.02]],
+                            },
+                        ],
+                        "eventos": [],
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    settings = Settings(
+        data_dir=serving_dir,
+        data_source="local",
+        data_mode="real",
+        demo_user="jurado",
+        demo_password="clave-super-segura",
+        demo_secret_token="tok-test-gosti-123456",
+        cors_origins=["http://localhost:5173"],
+        azure_connection_string="",
+        azure_blob_container="serving",
+        azure_raw_container="raw",
+        cache_dir=tmp_path / "cache_serving",
+        gestiones_db_path=tmp_path / "gestiones.db",
+    )
+    c = TestClient(create_app(settings))
+    headers = _auth_headers(c)
+
+    # El listado NUNCA debe exponer trayecto_historico ni coordenadas
+    list_body = c.get("/api/v1/alertas", headers=headers).json()
+    assert list_body["total"] == 1
+    assert "trayecto_historico" not in list_body["items"][0]
+
+    # Detalle sin incluir_trayecto no expone trayecto
+    d_no = c.get("/api/v1/contratos/CLI99999", headers=headers).json()
+    assert "trayecto_historico" not in d_no
+
+    # Detalle bajo demanda con dias=7 filtra correctamente el tramo antiguo
+    d_yes = c.get("/api/v1/contratos/CLI99999?incluir_trayecto=true&dias=7", headers=headers).json()
+    tr = d_yes["trayecto_historico"]
+    assert tr["disponible"] is True
+    assert tr["dias_consultados"] == 7
+    assert tr["rango_desde"] == "2026-10-26"
+    assert len(tr["segmentos"]) == 1
+    assert tr["segmentos"][0]["id"] == "seg-new"
+    assert tr["puntos_incluidos"] == 2
+
+    # Admin status reporta total_trayectos
+    st = c.get("/api/v1/admin/status", headers=headers).json()
+    assert st["total_trayectos"] == 1
