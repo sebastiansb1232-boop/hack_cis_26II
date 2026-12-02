@@ -35,17 +35,36 @@ SEVERIDADES_VALIDAS = frozenset({"VERDE", "AMBAR", "NARANJA", "ROJO"})
 
 
 def _infer_nivel_severidad(item: dict[str, Any]) -> str:
-    """Deriva nivel_severidad aditivo cuando un JSON previo no lo incluye."""
+    """Deriva nivel_severidad compuesto (Pagos + Telemetría GPS) cuando un JSON no lo incluye."""
     existing = item.get("nivel_severidad")
     if isinstance(existing, str) and existing in SEVERIDADES_VALIDAS:
         return existing
+    if item.get("protegido"):
+        return "VERDE"
+
     raw_prob = item.get("probabilidad_atraso")
     prob = float(raw_prob) if raw_prob is not None else 0.0
-    if prob >= 0.80:
+    pagos = item.get("resumen_pagos") or {}
+    pulso = item.get("pulso_operativo") or {}
+
+    is_frag = (pagos.get("cuotas_fraccionadas_30d") or 0) > 0 or (
+        pagos.get("pagos_parciales_ultima_cuota") or 0
+    ) > 1
+    var_km = pulso.get("variacion_km_pct")
+    has_caida_25 = var_km is not None and float(var_km) <= -25.0
+    has_caida_30 = var_km is not None and float(var_km) <= -30.0
+    arquetipo = str(item.get("arquetipo_id") or "")
+
+    if (
+        item.get("bloqueo_activo")
+        or arquetipo in {"UNIDAD_BLOQUEADA", "ALERTA_EVENTO_CRITICO"}
+        or (is_frag and has_caida_25)
+        or prob >= 0.80
+    ):
         return "ROJO"
-    if prob >= 0.65:
+    if is_frag or has_caida_30 or prob >= 0.65:
         return "NARANJA"
-    if prob >= 0.35:
+    if item.get("alerta_invisible_gps") or prob >= 0.35:
         return "AMBAR"
     return "VERDE"
 
