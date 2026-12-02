@@ -66,10 +66,24 @@ button {
 .mobile-card-btn:focus-visible,
 .info-tip-btn:focus-visible,
 .theme-toggle-btn:focus-visible,
+.agenda-lupita-btn:focus-visible,
+.semaforo-float-card button:focus-visible,
 .tour-popover button:focus-visible,
 .tour-checkbox input:focus-visible {
   outline: 2px solid var(--gosti-blue);
   outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .icon-spin {
@@ -179,6 +193,115 @@ button {
   background-color: var(--neutral-bg);
   color: var(--neutral-text);
   border-color: var(--neutral-border);
+}
+
+/* Etiquetas de salud / nivel_severidad (visualmente distintas del Semáforo Anti-Ghosting) */
+.sev-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+  white-space: nowrap;
+}
+
+.sev-square {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.sev-verde {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
+  border-left-color: var(--kpi-emerald);
+}
+
+.sev-verde .sev-square {
+  background-color: var(--kpi-emerald);
+}
+
+.sev-ambar {
+  background-color: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-border);
+  border-left-color: var(--kpi-amber);
+}
+
+.sev-ambar .sev-square {
+  background-color: var(--kpi-amber);
+}
+
+.sev-naranja {
+  background-color: var(--orange-bg);
+  color: var(--orange-text);
+  border-color: var(--orange-border);
+  border-left-color: var(--orange-dot);
+}
+
+.sev-naranja .sev-square {
+  background-color: var(--orange-dot);
+}
+
+.sev-rojo {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+  border-left-color: var(--kpi-red);
+}
+
+.sev-rojo .sev-square {
+  background-color: var(--kpi-red);
+}
+
+.agenda-lupita-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--gosti-border);
+  background-color: var(--gosti-white);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.agenda-lupita-btn:hover {
+  border-color: var(--gosti-blue);
+  background-color: var(--gosti-sky-bg);
+  color: var(--gosti-blue-text);
+}
+
+.semaforo-float-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background-color: rgba(15, 23, 42, 0.48);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+:root[data-theme="dark"] .semaforo-float-backdrop {
+  background-color: rgba(2, 6, 23, 0.7);
+}
+
+.semaforo-float-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 18px;
+  box-shadow: var(--gosti-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .theme-toggle-btn {

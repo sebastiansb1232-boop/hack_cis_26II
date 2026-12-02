@@ -42,6 +42,11 @@
   --warn-border: #FDE68A;
   --warn-text: #B45309;
 
+  --orange-bg: #FFF7ED;
+  --orange-border: #FED7AA;
+  --orange-text: #C2410C;
+  --orange-dot: #EA580C;
+
   --success-bg: #ECFDF5;
   --success-border: #A7F3D0;
   --success-text: #047857;
@@ -102,6 +107,11 @@
   --warn-bg: rgba(217, 119, 6, 0.16);
   --warn-border: rgba(251, 191, 36, 0.38);
   --warn-text: #FCD34D;
+
+  --orange-bg: rgba(234, 88, 12, 0.18);
+  --orange-border: rgba(251, 146, 60, 0.42);
+  --orange-text: #FDBA74;
+  --orange-dot: #FB923C;
 
   --success-bg: rgba(5, 150, 105, 0.16);
   --success-border: rgba(52, 211, 153, 0.38);

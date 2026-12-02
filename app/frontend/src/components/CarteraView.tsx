@@ -4,6 +4,7 @@ import {
   CARRIL_META,
   PROTECCION_META,
   formatPercent,
+  formatSeveridad,
 } from "../utils/formatters";
 import { InfoTooltip } from "./InfoTooltip";
 
@@ -127,6 +128,17 @@ export function CarteraView({
           const meta = CARRIL_META[laneKey];
           const styleMeta = LANE_STYLE[laneKey];
           const count = countLane(laneKey);
+          const laneItems = allAlertas.filter(
+            (a) => !a.protegido && a.carril_triage === laneKey
+          );
+          const sevCounts = (["ROJO", "NARANJA", "AMBAR", "VERDE"] as const)
+            .map((niv) => ({
+              sev: formatSeveridad(niv),
+              total: laneItems.filter(
+                (a) => formatSeveridad(a.nivel_severidad, a.probabilidad_atraso).nivel === niv
+              ).length,
+            }))
+            .filter((entry) => entry.total > 0);
           const pct =
             typeof count === "number" && typeof totalTop20 === "number" && totalTop20 > 0
               ? (count / totalTop20) * 100
@@ -189,6 +201,23 @@ export function CarteraView({
                   }}
                 />
               </div>
+
+              {sevCounts.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {sevCounts.map(({ sev, total }) => (
+                    <span
+                      key={sev.nivel}
+                      className={`sev-badge ${sev.toneClass} tabular-nums`}
+                      title={sev.descripcion}
+                    >
+                      <span className="sev-square" aria-hidden="true" />
+                      <span>
+                        {sev.etiqueta.replace("Severidad ", "")}: {total}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div
                 style={{
@@ -324,6 +353,7 @@ export function CarteraView({
                   <th scope="col">Cliente</th>
                   <th scope="col">Unidad</th>
                   <th scope="col">Motivo de protección</th>
+                  <th scope="col">Severidad</th>
                   <th scope="col">Alcance de cobertura</th>
                   <th scope="col">Prob. cuota activa</th>
                 </tr>
@@ -333,6 +363,7 @@ export function CarteraView({
                   const meta = p.motivo_proteccion
                     ? PROTECCION_META[p.motivo_proteccion]
                     : undefined;
+                  const sev = formatSeveridad(p.nivel_severidad, p.probabilidad_atraso);
                   return (
                     <tr
                       key={p.id_contrato}
@@ -353,6 +384,12 @@ export function CarteraView({
                         <span className="badge badge-success">
                           <Sparkles size={11} aria-hidden="true" />
                           {meta?.titulo ?? p.motivo_proteccion ?? "Protegido"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`sev-badge ${sev.toneClass}`} title={sev.descripcion}>
+                          <span className="sev-square" aria-hidden="true" />
+                          <span>{sev.etiqueta}</span>
                         </span>
                       </td>
                       <td style={{ fontSize: 13 }}>
