@@ -114,14 +114,16 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const [profile, setProfile] = useState<OperatorProfile>(() => loadInitialProfile());
+  const [initialProfile] = useState<OperatorProfile>(() => loadInitialProfile());
+  const [profile, setProfile] = useState<OperatorProfile>(initialProfile);
 
   // Agenda
   const [filters, setFilters] = useState<AgendaFiltersState>(() => ({
     ...DEFAULT_FILTERS,
-    franja: loadInitialProfile().defaultShift,
-    sortBy: loadInitialProfile().defaultSort,
+    franja: initialProfile.defaultShift,
+    sortBy: initialProfile.defaultSort,
   }));
   const [agendaItems, setAgendaItems] = useState<AlertaContrato[]>([]);
   const [agendaLoading, setAgendaLoading] = useState(false);
@@ -138,6 +140,7 @@ export function App() {
   const [trayectoDias, setTrayectoDias] = useState<7 | 14>(7);
   const [trayectoLoading, setTrayectoLoading] = useState(false);
   const [trayectoError, setTrayectoError] = useState<string | null>(null);
+  const trayectoControllerRef = useRef<AbortController | null>(null);
 
   // Resumen & Cartera (cartera se carga bajo demanda al entrar en la pestaña)
   const [resumen, setResumen] = useState<ResumenModelo | null>(null);
@@ -146,6 +149,7 @@ export function App() {
   const [carteraAlertas, setCarteraAlertas] = useState<AlertaContrato[]>([]);
   const [protegidos, setProtegidos] = useState<AlertaContrato[]>([]);
   const [carteraLoading, setCarteraLoading] = useState(false);
+  const [carteraError, setCarteraError] = useState<string | null>(null);
 
   const [savedForLater, setSavedForLater] = useState<string[]>(() => {
     try {
@@ -246,24 +250,32 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
   const fetchAgenda = useCallback(() => {
     if (!token) return;
     const controller = new AbortController();
     setAgendaLoading(true);
     setAgendaError(null);
 
+    const trimmedQuery = debouncedSearch.trim();
     const isProtegidos = filters.tab === "protegidos";
     const wantsAllPriorities =
       filters.prioridad !== "" ||
       filters.tab !== "por_gestionar" ||
-      searchQuery.trim() !== "";
+      trimmedQuery !== "";
 
     api
       .alertas(
         isProtegidos
           ? {
               solo_protegidos: true,
-              q: searchQuery.trim() || undefined,
+              q: trimmedQuery || undefined,
             }
           : {
               solo_top20: !wantsAllPriorities,
@@ -271,7 +283,7 @@ export function App() {
               franja: filters.franja || undefined,
               canal: filters.canal || undefined,
               alerta_invisible: filters.soloInvisible ? true : undefined,
-              q: searchQuery.trim() || undefined,
+              q: trimmedQuery || undefined,
             },
         controller.signal
       )
@@ -292,7 +304,7 @@ export function App() {
       .finally(() => setAgendaLoading(false));
 
     return () => controller.abort();
-  }, [token, filters, searchQuery]);
+  }, [token, filters, debouncedSearch]);
 
   useEffect(() => {
     if (!token) return;
@@ -304,11 +316,11 @@ export function App() {
     return fetchAgenda();
   }, [token, fetchAgenda]);
 
-  // Carga diferida de Cartera solo cuando el usuario navega a Cartera
-  useEffect(() => {
-    if (!token || section !== "cartera") return;
+  const fetchCartera = useCallback(() => {
+    if (!token) return;
     const controller = new AbortController();
     setCarteraLoading(true);
+    setCarteraError(null);
     Promise.all([
       api.alertas({ solo_top20: true }, controller.signal),
       api.alertas({ solo_protegidos: true }, controller.signal),
@@ -317,18 +329,35 @@ export function App() {
         setCarteraAlertas(topRes.items);
         setProtegidos(protRes.items);
       })
-      .catch(() => {
-        // Manejado silenciosamente si fue abortado
+      .catch((err) => {
+        if ((err as Error).name === "AbortError") return;
+        setCarteraError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar el detalle de cartera y Escudo."
+        );
       })
       .finally(() => setCarteraLoading(false));
     return () => controller.abort();
-  }, [token, section]);
+  }, [token]);
+
+  // Carga diferida de Cartera solo cuando el usuario navega a Cartera
+  useEffect(() => {
+    if (!token || section !== "cartera") return;
+    return fetchCartera();
+  }, [token, section, fetchCartera]);
 
   // Cargar detalle del contrato seleccionado para el escenario visual y panel derecho
   useEffect(() => {
+    trayectoControllerRef.current?.abort();
+    trayectoControllerRef.current = null;
+    setTrayectoLoading(false);
+
     if (!token || !selectedId) {
       setSelectedDetail(null);
       setDetailError(null);
+      setShowTrayecto(false);
+      setTrayectoError(null);
       return;
     }
     const controller = new AbortController();
@@ -357,24 +386,39 @@ export function App() {
 
   async function handleLoadTrayecto(dias: 7 | 14) {
     if (!selectedId) return;
+    trayectoControllerRef.current?.abort();
+    const controller = new AbortController();
+    trayectoControllerRef.current = controller;
+
     setShowTrayecto(true);
     setTrayectoDias(dias);
     setTrayectoLoading(true);
     setTrayectoError(null);
     try {
-      const data = await api.contrato(selectedId, {
-        incluir_trayecto: true,
-        dias,
-      });
-      setSelectedDetail(data);
+      const data = await api.contrato(
+        selectedId,
+        {
+          incluir_trayecto: true,
+          dias,
+        },
+        controller.signal
+      );
+      if (!controller.signal.aborted) {
+        setSelectedDetail(data);
+      }
     } catch (err) {
+      if ((err as Error).name === "AbortError" || controller.signal.aborted) {
+        return;
+      }
       setTrayectoError(
         err instanceof Error
           ? err.message
           : "No se pudo consultar el recorrido histórico."
       );
     } finally {
-      setTrayectoLoading(false);
+      if (!controller.signal.aborted) {
+        setTrayectoLoading(false);
+      }
     }
   }
 
@@ -387,6 +431,8 @@ export function App() {
   }
 
   function handleLogout() {
+    trayectoControllerRef.current?.abort();
+    trayectoControllerRef.current = null;
     auth.logout();
     setToken(null);
     setShowLogin(false);
@@ -396,6 +442,7 @@ export function App() {
     setResumen(null);
     setCarteraAlertas([]);
     setProtegidos([]);
+    setCarteraError(null);
     setSessionMessage(null);
   }
 
@@ -497,12 +544,12 @@ export function App() {
               sortBy: profile.defaultSort,
             });
             setSearchQuery("");
+            setDebouncedSearch("");
           }}
           onSelectContract={setSelectedId}
           onToggleSaveForLater={handleToggleSaveForLater}
           onOpenAyuda={() => setSection("ayuda")}
           onLoadTrayecto={handleLoadTrayecto}
-          onHideTrayecto={() => setShowTrayecto(false)}
           onGestionSaved={handleGestionSaved}
           onRetry={fetchAgenda}
         />
@@ -514,6 +561,8 @@ export function App() {
           protegidos={protegidos}
           resumen={resumen}
           loading={carteraLoading || resumenLoading}
+          error={carteraError}
+          onRetry={fetchCartera}
           onOpenLaneInAgenda={(carril) => {
             setFilters({
               ...DEFAULT_FILTERS,
@@ -549,7 +598,9 @@ export function App() {
         />
       )}
 
-      {section === "ayuda" && <AyudaView fechaCorte={fechaCorte} />}
+      {section === "ayuda" && (
+        <AyudaView fechaCorte={fechaCorte} onNavigate={setSection} />
+      )}
 
       {section === "perfil" && (
         <PerfilView

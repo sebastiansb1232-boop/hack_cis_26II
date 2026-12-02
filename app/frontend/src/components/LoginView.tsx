@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, ArrowLeft, Loader2, Lock } from "lucide-react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { ApiError, api } from "../api/client";
 import { GostiLogo } from "./GostiLogo";
 
@@ -12,6 +12,7 @@ interface LoginViewProps {
 export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,15 +55,15 @@ export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps)
         </div>
 
         {sessionMessage && (
-          <div className="alert-banner warn" style={{ marginBottom: 16 }}>
-            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+          <div className="alert-banner warn" role="status" aria-live="polite" style={{ marginBottom: 16 }}>
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
             <span>{sessionMessage}</span>
           </div>
         )}
 
         {error && (
           <div className="alert-banner danger" role="alert" style={{ marginBottom: 16 }}>
-            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -84,16 +85,41 @@ export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps)
 
           <div className="field-group">
             <label htmlFor="gosti-pass">Contraseña</label>
-            <input
-              id="gosti-pass"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Ingresa tu contraseña"
-              disabled={loading}
-            />
+            <div style={{ position: "relative" }}>
+              <input
+                id="gosti-pass"
+                className="input"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Ingresa tu contraseña"
+                disabled={loading}
+                style={{ paddingRight: 42 }}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((curr) => !curr)}
+                disabled={loading}
+                style={{
+                  position: "absolute",
+                  right: 4,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  padding: 6,
+                  minHeight: 32,
+                }}
+              >
+                {showPassword ? (
+                  <EyeOff size={15} aria-hidden="true" />
+                ) : (
+                  <Eye size={15} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <button
@@ -104,12 +130,12 @@ export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps)
           >
             {loading ? (
               <>
-                <Loader2 size={16} />
+                <Loader2 size={16} className="icon-spin" aria-hidden="true" />
                 Verificando acceso...
               </>
             ) : (
               <>
-                <Lock size={16} />
+                <Lock size={16} aria-hidden="true" />
                 Ingresar a Gosti
               </>
             )}
@@ -135,7 +161,7 @@ export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps)
               className="btn btn-ghost btn-sm"
               onClick={onBack}
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={14} aria-hidden="true" />
               Volver al inicio
             </button>
           </div>

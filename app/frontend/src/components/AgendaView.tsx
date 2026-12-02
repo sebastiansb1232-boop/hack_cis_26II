@@ -8,6 +8,7 @@ import {
   FilterX,
   HelpCircle,
   Loader2,
+  RefreshCw,
   Shield,
   Sparkles,
   Users,
@@ -62,11 +63,10 @@ interface AgendaViewProps {
   operatorName: string;
   onChangeFilters: (next: AgendaFiltersState) => void;
   onResetFilters: () => void;
-  onSelectContract: (id: string) => void;
+  onSelectContract: (id: string | null) => void;
   onToggleSaveForLater: (idContrato: string) => void;
   onOpenAyuda: () => void;
   onLoadTrayecto: (dias: 7 | 14) => void;
-  onHideTrayecto: () => void;
   onGestionSaved: (idContrato: string, gestion: GestionHumana) => void;
   onRetry: () => void;
 }
@@ -145,7 +145,6 @@ export function AgendaView({
   onToggleSaveForLater,
   onOpenAyuda,
   onLoadTrayecto,
-  onHideTrayecto,
   onGestionSaved,
   onRetry,
 }: AgendaViewProps) {
@@ -181,6 +180,17 @@ export function AgendaView({
   useEffect(() => {
     setPage(1);
   }, [filters, searchQuery, pageSize]);
+
+  useEffect(() => {
+    if (loading || error) return;
+    if (visibleItems.length === 0) {
+      if (selectedId !== null) onSelectContract(null);
+      return;
+    }
+    if (!selectedId || !visibleItems.some((item) => item.id_contrato === selectedId)) {
+      onSelectContract(visibleItems[0].id_contrato);
+    }
+  }, [loading, error, visibleItems, selectedId, onSelectContract]);
 
   const totalItems = visibleItems.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -219,15 +229,32 @@ export function AgendaView({
       <div className="page-header" style={{ alignItems: "center", marginBottom: 10 }}>
         <h1 className="page-title">Agenda de trabajo</h1>
 
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={onOpenAyuda}
-          style={{ fontSize: 12.5 }}
-        >
-          <HelpCircle size={14} />
-          <span>¿Cómo se prioriza?</span>
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onRetry}
+            disabled={loading}
+            style={{ fontSize: 12.5 }}
+          >
+            <RefreshCw
+              size={13}
+              className={loading ? "icon-spin" : undefined}
+              aria-hidden="true"
+            />
+            <span>{loading ? "Actualizando..." : "Actualizar"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onOpenAyuda}
+            style={{ fontSize: 12.5 }}
+          >
+            <HelpCircle size={14} aria-hidden="true" />
+            <span>¿Cómo se prioriza?</span>
+          </button>
+        </div>
       </div>
 
       <div className="workspace-split">
@@ -235,8 +262,10 @@ export function AgendaView({
         <div className="workspace-main">
           <div className="triage-strip" role="tablist" aria-label="Bandejas de trabajo">
             <button
+              id="tab-por-gestionar"
               type="button"
               role="tab"
+              aria-controls="agenda-list-panel"
               aria-selected={filters.tab === "por_gestionar"}
               className={`triage-chip ${filters.tab === "por_gestionar" ? "active" : ""}`}
               onClick={() =>
@@ -248,7 +277,7 @@ export function AgendaView({
               }
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <Users size={14} style={{ flexShrink: 0 }} />
+                <Users size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
                 <span>Por gestionar</span>
               </span>
               <span className="triage-chip-count">
@@ -259,8 +288,10 @@ export function AgendaView({
             </button>
 
             <button
+              id="tab-para-luego"
               type="button"
               role="tab"
+              aria-controls="agenda-list-panel"
               aria-selected={filters.tab === "para_luego"}
               className={`triage-chip ${filters.tab === "para_luego" ? "active" : ""}`}
               onClick={() =>
@@ -271,7 +302,7 @@ export function AgendaView({
               }
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <Bookmark size={14} style={{ flexShrink: 0 }} />
+                <Bookmark size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
                 <span>Para luego</span>
               </span>
               <span className="triage-chip-count">
@@ -281,8 +312,10 @@ export function AgendaView({
             </button>
 
             <button
+              id="tab-protegidos"
               type="button"
               role="tab"
+              aria-controls="agenda-list-panel"
               aria-selected={filters.tab === "protegidos"}
               className={`triage-chip ${filters.tab === "protegidos" ? "active" : ""}`}
               onClick={() =>
@@ -297,7 +330,7 @@ export function AgendaView({
               }
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                <Shield size={14} style={{ flexShrink: 0 }} />
+                <Shield size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
                 <span>Protegidos</span>
               </span>
               <span className="triage-chip-count">
@@ -423,12 +456,38 @@ export function AgendaView({
             </div>
           )}
 
+          <div
+            id="agenda-list-panel"
+            role="tabpanel"
+            aria-labelledby={`tab-${filters.tab.replace("_", "-")}`}
+            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+          >
           {loading && (
-            <div className="card" style={{ padding: 28, textAlign: "center" }}>
-              <Loader2 size={22} color="var(--gosti-blue)" />
-              <p style={{ margin: "8px 0 0", color: "var(--text-secondary)" }}>
-                Cargando contratos priorizados...
-              </p>
+            <div className="card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 13 }}>
+                <Loader2 size={18} color="var(--gosti-blue)" className="icon-spin" aria-hidden="true" />
+                <span>Cargando contratos priorizados...</span>
+              </div>
+              {[0, 1, 2, 3].map((rowIdx) => (
+                <div
+                  key={rowIdx}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1.2fr 0.6fr 0.7fr 1.4fr 1.2fr 0.8fr",
+                    gap: 10,
+                    alignItems: "center",
+                    paddingTop: 6,
+                    borderTop: "1px solid var(--gosti-border)",
+                  }}
+                >
+                  <div className="skeleton-line" style={{ width: "80%" }} />
+                  <div className="skeleton-line" style={{ width: "50%" }} />
+                  <div className="skeleton-line" style={{ width: "65%" }} />
+                  <div className="skeleton-line" style={{ width: "85%" }} />
+                  <div className="skeleton-line" style={{ width: "75%" }} />
+                  <div className="skeleton-line" style={{ width: "60%" }} />
+                </div>
+              ))}
             </div>
           )}
 
@@ -439,7 +498,7 @@ export function AgendaView({
               style={{ justifyContent: "space-between", alignItems: "center" }}
             >
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <AlertCircle size={17} />
+                <AlertCircle size={17} aria-hidden="true" />
                 <span>{error}</span>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
@@ -474,12 +533,12 @@ export function AgendaView({
                 <table className="agenda-table">
                   <thead>
                     <tr>
-                      <th>Cliente / Unidad</th>
-                      <th>Riesgo</th>
-                      <th>Prioridad</th>
-                      <th>Carril y situación</th>
-                      <th>Contacto sugerido</th>
-                      <th>Gestión</th>
+                      <th scope="col">Cliente / Unidad</th>
+                      <th scope="col">Riesgo</th>
+                      <th scope="col">Prioridad</th>
+                      <th scope="col">Carril y situación</th>
+                      <th scope="col">Contacto sugerido</th>
+                      <th scope="col">Gestión</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -489,8 +548,17 @@ export function AgendaView({
                       return (
                         <tr
                           key={c.id_contrato}
+                          tabIndex={0}
+                          aria-selected={isSelected}
+                          aria-label={`Contrato ${c.id_contrato}, unidad ${c.codigo_unidad}, riesgo ${formatPercent(c.probabilidad_atraso, 0, "N/D")}`}
                           className={`agenda-row ${isSelected ? "selected" : ""}`}
                           onClick={() => onSelectContract(c.id_contrato)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onSelectContract(c.id_contrato);
+                            }
+                          }}
                         >
                           <td>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -569,19 +637,17 @@ export function AgendaView({
               <div className="mobile-cards">
                 {pagedItems.map((c) => {
                   const semaforo = getContactSemaforoBadge(c);
+                  const isSelected = c.id_contrato === selectedId;
                   return (
                   <button
                     key={c.id_contrato}
                     type="button"
-                    className="card"
+                    aria-pressed={isSelected}
+                    className={`card mobile-card-btn ${isSelected ? "selected" : ""}`}
                     onClick={() => onSelectContract(c.id_contrato)}
                     style={{
                       padding: 12,
                       textAlign: "left",
-                      borderColor:
-                        c.id_contrato === selectedId
-                          ? "var(--gosti-blue)"
-                          : "var(--gosti-border)",
                     }}
                   >
                     <div
@@ -642,7 +708,7 @@ export function AgendaView({
 
               <div className="card table-pagination" aria-label="Paginación de contratos">
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <span className="tabular-nums">
+                  <span className="tabular-nums" aria-live="polite">
                     Mostrando{" "}
                     <strong>
                       {startIdx + 1}–{Math.min(startIdx + pageSize, totalItems)}
@@ -700,6 +766,7 @@ export function AgendaView({
               </div>
             </>
           )}
+          </div>
         </div>
 
         {/* Columna derecha con pestañas: Gestionar | Actividad y Mapa | CRM y Motivos */}
@@ -718,7 +785,6 @@ export function AgendaView({
           trayectoError={trayectoError}
           onToggleSaveForLater={onToggleSaveForLater}
           onLoadTrayecto={onLoadTrayecto}
-          onHideTrayecto={onHideTrayecto}
           onGestionSaved={onGestionSaved}
         />
       </div>

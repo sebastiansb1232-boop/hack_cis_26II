@@ -6,6 +6,15 @@ interface HistoricalRouteMapProps {
   trayecto: TrayectoHistorico;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -35,6 +44,9 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
       pts.forEach((p) => boundsPoints.push(p));
 
       if (seg.tipo === "drive" && pts.length >= 2) {
+        const fecha = escapeHtml(String(seg.fecha ?? ""));
+        const horaInicio = escapeHtml(String(seg.hora_inicio ?? ""));
+        const horaFin = escapeHtml(String(seg.hora_fin ?? ""));
         L.polyline(pts, {
           color: seg.unido_tras_silencio ? "#0EA5E9" : "#2563EB",
           weight: 4,
@@ -42,8 +54,8 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
           dashArray: seg.unido_tras_silencio ? "6 6" : undefined,
         })
           .bindPopup(
-            `<strong>Recorrido histórico</strong><br/>${seg.fecha} (${seg.hora_inicio}–${seg.hora_fin})<br/>${
-              seg.distancia_km !== null ? `${seg.distancia_km.toFixed(1)} km` : ""
+            `<strong>Recorrido histórico</strong><br/>${fecha} (${horaInicio}–${horaFin})<br/>${
+              seg.distancia_km !== null ? `${seg.distancia_km.toFixed(1)} km` : "Distancia sin dato"
             }${
               seg.unido_tras_silencio
                 ? "<br/><em>Tramo separado tras silencio GPS</em>"
@@ -53,6 +65,13 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
           .addTo(map);
       } else {
         const pt = pts[0];
+        const fecha = escapeHtml(String(seg.fecha ?? ""));
+        const horaInicio = escapeHtml(String(seg.hora_inicio ?? ""));
+        const horaFin = escapeHtml(String(seg.hora_fin ?? ""));
+        const duracionTexto =
+          seg.duracion_min !== null && seg.duracion_min !== undefined
+            ? `${seg.duracion_min} min`
+            : "Duración sin dato";
         L.circleMarker(pt, {
           radius: 7,
           color: "#0F172A",
@@ -61,9 +80,7 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
           fillOpacity: 0.9,
         })
           .bindPopup(
-            `<strong>Parada registrada</strong><br/>${seg.fecha} (${seg.hora_inicio}–${seg.hora_fin})<br/>${
-              seg.duracion_min ?? 0
-            } min`
+            `<strong>Parada registrada</strong><br/>${fecha} (${horaInicio}–${horaFin})<br/>${duracionTexto}`
           )
           .addTo(map);
       }
@@ -80,6 +97,8 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
         : isZoneOut
         ? "#6366F1"
         : "#DC2626";
+      const etiqueta = escapeHtml(String(ev.etiqueta ?? ""));
+      const timestampLima = escapeHtml(String(ev.timestamp_lima ?? ""));
 
       L.circleMarker(ev.posicion, {
         radius: 6,
@@ -89,7 +108,7 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
         fillOpacity: 0.95,
       })
         .bindPopup(
-          `<strong>${ev.etiqueta}</strong><br/>${ev.timestamp_lima} (hora Lima)`
+          `<strong>${etiqueta}</strong><br/>${timestampLima} (hora Lima)`
         )
         .addTo(map);
     }
@@ -118,6 +137,7 @@ export function HistoricalRouteMap({ trayecto }: HistoricalRouteMapProps) {
     <div style={{ marginBottom: 10 }}>
       <div
         ref={containerRef}
+        role="region"
         aria-label="Mapa histórico OpenStreetMap de la unidad seleccionada"
         style={{
           width: "100%",

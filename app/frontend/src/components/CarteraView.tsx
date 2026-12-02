@@ -1,4 +1,4 @@
-import { ArrowRight, Shield, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowRight, Shield, Sparkles } from "lucide-react";
 import type { AlertaContrato, ResumenModelo } from "../types/api";
 import {
   CARRIL_META,
@@ -12,6 +12,8 @@ interface CarteraViewProps {
   protegidos: AlertaContrato[];
   resumen: ResumenModelo | null;
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   onOpenLaneInAgenda: (carril: string) => void;
   onOpenEscudoInAgenda: () => void;
   onSelectContract: (id: string) => void;
@@ -45,6 +47,8 @@ export function CarteraView({
   protegidos,
   resumen,
   loading,
+  error,
+  onRetry,
   onOpenLaneInAgenda,
   onOpenEscudoInAgenda,
   onSelectContract,
@@ -100,6 +104,22 @@ export function CarteraView({
           />
         </div>
       </div>
+
+      {error && (
+        <div
+          className="alert-banner danger"
+          role="alert"
+          style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}
+        >
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <AlertCircle size={17} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {/* Tres Carriles limpios con descripciones en popover (i) */}
       <div className="lanes-grid" style={{ marginBottom: 20 }}>
@@ -301,11 +321,11 @@ export function CarteraView({
             <table className="agenda-table">
               <thead>
                 <tr>
-                  <th>Cliente</th>
-                  <th>Unidad</th>
-                  <th>Motivo de protección</th>
-                  <th>Alcance de cobertura</th>
-                  <th>Prob. cuota activa</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Unidad</th>
+                  <th scope="col">Motivo de protección</th>
+                  <th scope="col">Alcance de cobertura</th>
+                  <th scope="col">Prob. cuota activa</th>
                 </tr>
               </thead>
               <tbody>
@@ -317,13 +337,21 @@ export function CarteraView({
                     <tr
                       key={p.id_contrato}
                       className="agenda-row"
+                      tabIndex={0}
+                      aria-label={`Abrir contrato protegido ${p.id_contrato} en Agenda`}
                       onClick={() => onSelectContract(p.id_contrato)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelectContract(p.id_contrato);
+                        }
+                      }}
                     >
                       <td style={{ fontWeight: 700 }}>{p.id_contrato}</td>
                       <td>{p.codigo_unidad}</td>
                       <td>
                         <span className="badge badge-success">
-                          <Sparkles size={11} />
+                          <Sparkles size={11} aria-hidden="true" />
                           {meta?.titulo ?? p.motivo_proteccion ?? "Protegido"}
                         </span>
                       </td>

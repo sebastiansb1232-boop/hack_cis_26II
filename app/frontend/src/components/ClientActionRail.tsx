@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -54,7 +54,6 @@ interface ClientActionRailProps {
   trayectoError: string | null;
   onToggleSaveForLater: (idContrato: string) => void;
   onLoadTrayecto: (dias: 7 | 14) => void;
-  onHideTrayecto: () => void;
   onGestionSaved: (idContrato: string, gestion: GestionHumana) => void;
 }
 
@@ -131,6 +130,8 @@ export function ClientActionRail({
   const [activeTab, setActiveTab] = useState<RailTab>("gestionar");
   const [selectedScriptId, setSelectedScriptId] = useState<string>("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   const [estado, setEstado] = useState<EstadoGestion>("contactado");
   const [opcionRescate, setOpcionRescate] = useState("");
@@ -142,6 +143,35 @@ export function ClientActionRail({
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const saveBtnRef = useRef<HTMLButtonElement | null>(null);
+  const modalCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasConfirmOpenRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (confirmOpen) {
+      wasConfirmOpenRef.current = true;
+      modalCancelBtnRef.current?.focus();
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && !saving) {
+          setConfirmOpen(false);
+        }
+      };
+      document.addEventListener("keydown", onKeyDown);
+      return () => document.removeEventListener("keydown", onKeyDown);
+    }
+    if (wasConfirmOpenRef.current) {
+      wasConfirmOpenRef.current = false;
+      saveBtnRef.current?.focus();
+    }
+  }, [confirmOpen, saving]);
 
   useEffect(() => {
     if (!detalle?.gestion_humana?.agente && operatorName) {
@@ -190,12 +220,21 @@ export function ClientActionRail({
   ]);
 
   async function handleCopy(id: string, text: string) {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
     try {
       await navigator.clipboard.writeText(text);
+      setCopyError(false);
       setCopiedId(id);
-      setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
+      copyTimerRef.current = window.setTimeout(
+        () => setCopiedId((curr) => (curr === id ? null : curr)),
+        2000
+      );
     } catch {
       setCopiedId(null);
+      setCopyError(true);
+      copyTimerRef.current = window.setTimeout(() => setCopyError(false), 2500);
     }
   }
 
@@ -381,8 +420,10 @@ export function ClientActionRail({
           aria-label="Detalle y gestión del contrato"
         >
           <button
+            id="rail-tab-gestionar"
             type="button"
             role="tab"
+            aria-controls="rail-panel-gestionar"
             aria-selected={activeTab === "gestionar"}
             className={`segmented-tab ${activeTab === "gestionar" ? "active" : ""}`}
             onClick={() => setActiveTab("gestionar")}
@@ -390,8 +431,10 @@ export function ClientActionRail({
             Gestionar
           </button>
           <button
+            id="rail-tab-actividad"
             type="button"
             role="tab"
+            aria-controls="rail-panel-actividad"
             aria-selected={activeTab === "actividad"}
             className={`segmented-tab ${activeTab === "actividad" ? "active" : ""}`}
             style={{
@@ -402,12 +445,14 @@ export function ClientActionRail({
             }}
             onClick={() => setActiveTab("actividad")}
           >
-            <MapPin size={12} style={{ flexShrink: 0 }} />
+            <MapPin size={12} style={{ flexShrink: 0 }} aria-hidden="true" />
             <span>Actividad y Mapa</span>
           </button>
           <button
+            id="rail-tab-crm"
             type="button"
             role="tab"
+            aria-controls="rail-panel-crm"
             aria-selected={activeTab === "crm"}
             className={`segmented-tab ${activeTab === "crm" ? "active" : ""}`}
             onClick={() => setActiveTab("crm")}
@@ -438,7 +483,12 @@ export function ClientActionRail({
 
       {/* TAB 1: Gestionar (2 columnas: Guion a la izquierda + Registro a la derecha) */}
       {activeTab === "gestionar" && (
-        <>
+        <div
+          id="rail-panel-gestionar"
+          role="tabpanel"
+          aria-labelledby="rail-tab-gestionar"
+          style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        >
           {detalle.protegido && detalle.motivo_proteccion && (
             <div className="alert-banner info" style={{ padding: "8px 10px" }}>
               <Shield size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -489,12 +539,17 @@ export function ClientActionRail({
                   >
                     {copiedId === activeScript.id ? (
                       <>
-                        <Check size={13} color="var(--success-text)" />
+                        <Check size={13} color="var(--success-text)" aria-hidden="true" />
                         Guion copiado
+                      </>
+                    ) : copyError ? (
+                      <>
+                        <AlertTriangle size={13} color="var(--warn-text)" aria-hidden="true" />
+                        Copia manualmente
                       </>
                     ) : (
                       <>
-                        <Copy size={13} />
+                        <Copy size={13} aria-hidden="true" />
                         Copiar guion
                       </>
                     )}
@@ -583,15 +638,15 @@ export function ClientActionRail({
             </div>
 
             {successMsg && (
-              <div className="alert-banner success" style={{ marginBottom: 8, padding: "7px 10px" }}>
-                <CheckCircle2 size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div className="alert-banner success" role="status" aria-live="polite" style={{ marginBottom: 8, padding: "7px 10px" }}>
+                <CheckCircle2 size={14} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 <span style={{ fontSize: 12 }}>{successMsg}</span>
               </div>
             )}
 
             {errorMsg && (
-              <div className="alert-banner danger" style={{ marginBottom: 8, padding: "7px 10px" }}>
-                <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div className="alert-banner danger" role="alert" style={{ marginBottom: 8, padding: "7px 10px" }}>
+                <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 <span style={{ fontSize: 12 }}>{errorMsg}</span>
               </div>
             )}
@@ -667,6 +722,7 @@ export function ClientActionRail({
             </div>
 
             <button
+              ref={saveBtnRef}
               type="button"
               className="btn btn-primary"
               style={{ width: "100%", padding: "9px 14px" }}
@@ -677,22 +733,27 @@ export function ClientActionRail({
             </button>
           </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* TAB 2: Actividad y Mapa histórico bajo demanda (2 columnas: Mapa ancho + Pulso/Semáforo) */}
       {activeTab === "actividad" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div
+          id="rail-panel-actividad"
+          role="tabpanel"
+          aria-labelledby="rail-tab-actividad"
+          style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        >
           {detailError && (
             <div className="alert-banner danger" role="alert">
-              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <span style={{ fontSize: 12 }}>{detailError}</span>
             </div>
           )}
 
           {detailLoading && (
             <div className="card" style={{ padding: 14, display: "flex", alignItems: "center", gap: 8 }}>
-              <Loader2 size={16} color="var(--gosti-blue)" />
+              <Loader2 size={16} color="var(--gosti-blue)" className="icon-spin" aria-hidden="true" />
               <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
                 Actualizando detalle operativo...
               </span>
@@ -751,7 +812,7 @@ export function ClientActionRail({
 
             {trayectoLoading && (
               <div style={{ padding: "12px 0", display: "flex", alignItems: "center", gap: 8 }}>
-                <Loader2 size={16} color="var(--gosti-blue)" />
+                <Loader2 size={16} color="var(--gosti-blue)" className="icon-spin" aria-hidden="true" />
                 <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   Consultando recorrido histórico de {detalle.codigo_unidad}...
                 </span>
@@ -759,8 +820,8 @@ export function ClientActionRail({
             )}
 
             {trayectoError && (
-              <div className="alert-banner danger">
-                <AlertTriangle size={15} />
+              <div className="alert-banner danger" role="alert">
+                <AlertTriangle size={15} aria-hidden="true" />
                 <span style={{ fontSize: 12 }}>{trayectoError}</span>
               </div>
             )}
@@ -786,7 +847,10 @@ export function ClientActionRail({
                               {seg.distancia_km !== null
                                 ? `${seg.distancia_km.toFixed(1)} km`
                                 : "Sin distancia"}{" "}
-                              · {seg.duracion_min ?? 0} min
+                              ·{" "}
+                              {seg.duracion_min !== null && seg.duracion_min !== undefined
+                                ? `${seg.duracion_min} min`
+                                : "Duración sin dato"}
                               {seg.velocidad_prom_kmh
                                 ? ` · ${seg.velocidad_prom_kmh.toFixed(1)} km/h`
                                 : ""}
@@ -1011,7 +1075,12 @@ export function ClientActionRail({
 
       {/* TAB 3: Contexto, Motivos y Verificación CRM (2 columnas) */}
       {activeTab === "crm" && (
-        <div className="detail-2col">
+        <div
+          id="rail-panel-crm"
+          role="tabpanel"
+          aria-labelledby="rail-tab-crm"
+          className="detail-2col"
+        >
           <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="kv-grid">
               <div className="kv-item">
@@ -1117,10 +1186,15 @@ export function ClientActionRail({
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Confirmar registro de gestión"
+          aria-labelledby="confirm-gestion-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) {
+              setConfirmOpen(false);
+            }
+          }}
         >
           <div className="card modal-card">
-            <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>
+            <h3 id="confirm-gestion-title" style={{ margin: "0 0 8px", fontSize: 16 }}>
               Confirmar registro de gestión
             </h3>
             <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-secondary)" }}>
@@ -1129,6 +1203,7 @@ export function ClientActionRail({
             </p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <button
+                ref={modalCancelBtnRef}
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => setConfirmOpen(false)}

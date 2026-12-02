@@ -105,12 +105,24 @@ export function ResumenView({
 }: ResumenViewProps) {
   if (loading && !resumen) {
     return (
-      <div className="card" style={{ padding: 36, textAlign: "center" }}>
-        <Loader2 size={24} color="var(--gosti-blue)" />
-        <p style={{ margin: "10px 0 0", color: "var(--text-secondary)" }}>
-          Cargando resumen ejecutivo...
-        </p>
-      </div>
+      <section aria-label="Resumen de cartera">
+        <div className="page-header" style={{ alignItems: "center" }}>
+          <h1 className="page-title">Resumen de cartera</h1>
+          <span className="badge badge-neutral">
+            <Loader2 size={13} className="icon-spin" aria-hidden="true" />
+            Cargando métricas...
+          </span>
+        </div>
+        <div className="kpi-grid">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="card kpi-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="skeleton-line" style={{ width: "55%" }} />
+              <div className="skeleton-line" style={{ width: "38%", height: 24 }} />
+              <div className="skeleton-line" style={{ width: "70%" }} />
+            </div>
+          ))}
+        </div>
+      </section>
     );
   }
 
@@ -118,7 +130,7 @@ export function ResumenView({
     return (
       <div className="alert-banner danger" role="alert" style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <AlertCircle size={18} />
+          <AlertCircle size={18} aria-hidden="true" />
           <span>{error}</span>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>

@@ -92,8 +92,8 @@ export function PerfilView({
           </div>
 
           {savedNotice && (
-            <div className="alert-banner success" style={{ marginBottom: 12 }}>
-              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div className="alert-banner success" role="status" aria-live="polite" style={{ marginBottom: 12 }}>
+              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <span style={{ fontSize: 12.5 }}>{savedNotice}</span>
             </div>
           )}
