@@ -894,6 +894,8 @@ export function AgendaView({
         const sem = getContactSemaforoBadge(inspectedContract);
         const co = inspectedContract.contacto_optimo;
         const pulso = inspectedContract.pulso_operativo;
+        const rp = inspectedContract.resumen_pagos;
+        const res = inspectedContract.resiliencia;
         const mainMotivo = inspectedContract.motivos_negocio?.[0] ?? null;
         const gpsResumen =
           inspectedContract.estado_gps === "SIN_SENAL"
@@ -901,6 +903,24 @@ export function AgendaView({
             : typeof pulso?.variacion_km_pct === "number"
             ? `Variación km 7d vs 30d: ${pulso.variacion_km_pct > 0 ? "+" : ""}${pulso.variacion_km_pct.toFixed(1)}%`
             : "Pendiente de ingesta GPS";
+        const historialParts: string[] = [];
+        if (typeof res?.cuotas_pagadas === "number") {
+          historialParts.push(`${res.cuotas_pagadas} cuotas pagadas`);
+        }
+        if (typeof rp?.racha_puntual_semanas === "number") {
+          historialParts.push(`racha puntual ${rp.racha_puntual_semanas} sem`);
+        }
+        if (typeof rp?.atraso_ultima_cuota_dias === "number") {
+          historialParts.push(`último atraso ${rp.atraso_ultima_cuota_dias}d`);
+        }
+        if (typeof rp?.cuotas_fraccionadas_30d === "number" && rp.cuotas_fraccionadas_30d > 0) {
+          historialParts.push(`${rp.cuotas_fraccionadas_30d} fracc. (30d)`);
+        }
+        if (typeof res?.acuerdos_completados === "number" && res.acuerdos_completados > 0) {
+          historialParts.push(`${res.acuerdos_completados} acuerdos cumplidos`);
+        }
+        const historialResumen =
+          historialParts.length > 0 ? historialParts.join(" · ") : "Sin historial previo registrado";
         const crmElegibilidad =
           sev.nivel === "VERDE"
             ? "Apto para renovación y beneficios regulares en CRM."
@@ -980,6 +1000,9 @@ export function AgendaView({
                     <strong>Motivo clave:</strong> {mainMotivo}
                   </div>
                 )}
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                  <strong>Historial de pagos:</strong> {historialResumen}
+                </div>
                 <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   <strong>Telemetría:</strong> {gpsResumen}
                 </div>
