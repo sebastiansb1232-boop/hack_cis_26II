@@ -93,3 +93,19 @@ _Avoid_: Tráfico en vivo, ruta, mapa
 **Ventana de Contacto Óptimo**:
 Franja horaria histórica sugerida y canal de contacto (llamada preventiva o WhatsApp corto de 1 dígito) en que un Contrato presenta menor movimiento y baja Fricción Vial.
 _Avoid_: Disponibilidad en vivo, horario de llamada
+
+**Alerta Invisible GPS**:
+Contrato al día en sus pagos al corte que presenta deterioro operativo en telemetría GPS (caída súbita de actividad, parada prolongada o evento de salud), anticipando riesgo antes del primer atraso.
+_Avoid_: Falsa alarma, alerta silenciosa
+
+**Pago Fragmentado**:
+División de una misma Cuota en múltiples pagos parciales (`N° de pagos > 1`) o bajo acuerdo fraccionado, señal temprana de estrés de liquidez aun cuando la Unidad mantiene operación normal.
+_Avoid_: Abono, cuota partida, pago chiquito
+
+**Descalce de Cobro**:
+Desfase entre los días de mayor actividad GPS de la Unidad (pico semanal de caja en fin de semana) y el día de vencimiento de su Cuota, elevando el riesgo cuando el cobro cae antes del pico.
+_Avoid_: Mala fecha, desfase de calendario
+
+**Gestión Humana**:
+Registro operativo realizado por el Gestor sobre un Contrato priorizado (`pendiente`, `contactado`, `ticket_tecnico`, `reestructuracion`, `devolucion_voluntaria` o `descartado`) tras su contacto o verificación en CRM.
+_Avoid_: Ticket cerrado, log de llamada

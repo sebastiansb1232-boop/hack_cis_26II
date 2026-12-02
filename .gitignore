@@ -7,6 +7,8 @@ outputs/
 plantilla_predicciones.csv
 plantilla_predicciones_cuota.csv
 predicciones_*.csv
+!predicciones/predicciones_*.csv
+gosti_serving/
 .env
 .venv/
 __pycache__/
