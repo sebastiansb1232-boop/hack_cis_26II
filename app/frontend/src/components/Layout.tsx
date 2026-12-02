@@ -67,7 +67,7 @@ export function Layout({
       </a>
       <aside className="sidebar" data-tour="sidebar" aria-label="Navegación principal">
         <div className="sidebar-top">
-          <div style={{ padding: "4px 6px" }}>
+          <div className="sidebar-brand-wrap">
             <GostiLogo variant={theme} size="sm" showDescriptor />
           </div>
 
@@ -113,29 +113,18 @@ export function Layout({
         </div>
 
         <div className="sidebar-footer">
-          <div
-            className="sidebar-brand-note"
-            style={{
-              padding: "0 6px",
-              fontSize: 11.5,
-              lineHeight: 1.35,
-              color: "var(--text-muted)",
-            }}
-          >
-            <strong style={{ color: "var(--text-primary)", display: "block" }}>
-              Anticipa el riesgo.
-              <br />
-              Acompaña a tiempo.
+          <div className="sidebar-brand-note">
+            <strong className="sidebar-brand-tagline">
+              Anticipa el riesgo. Acompaña a tiempo.
             </strong>
-            <span style={{ display: "block", marginTop: 4, fontSize: 11 }}>
+            <span className="sidebar-brand-org">
               Millennium · El Dorado y Asociados
             </span>
           </div>
           <button
             type="button"
-            className="nav-item"
+            className="nav-item nav-item-logout"
             onClick={onLogout}
-            style={{ color: "var(--danger-text)" }}
           >
             <LogOut size={16} style={{ flexShrink: 0 }} aria-hidden="true" />
             <span>Salir</span>

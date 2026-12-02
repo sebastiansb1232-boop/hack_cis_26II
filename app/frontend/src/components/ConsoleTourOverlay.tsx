@@ -314,20 +314,30 @@ export function ConsoleTourOverlay({
           <div className="tour-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>
 
-        <h2 id="tour-step-title" style={{ margin: "2px 0 6px", fontSize: 16, fontWeight: 700 }}>
-          {step.titulo}
-        </h2>
-        <p
-          id="tour-step-desc"
-          style={{
-            margin: 0,
-            fontSize: 13.5,
-            lineHeight: 1.55,
-            color: "var(--text-secondary)",
-          }}
-        >
-          {step.descripcion}
-        </p>
+        <div className="tour-gosti-row">
+          <div
+            className={`tour-gosti-avatar ${stepIndex % 2 === 1 ? "is-flipped" : ""}`}
+            aria-hidden="true"
+          >
+            <img src="/gosti-hero.png" alt="" className="tour-gosti-img" />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h2 id="tour-step-title" style={{ margin: "0 0 4px", fontSize: 16, fontWeight: 700 }}>
+              {step.titulo}
+            </h2>
+            <p
+              id="tour-step-desc"
+              style={{
+                margin: 0,
+                fontSize: 13.5,
+                lineHeight: 1.55,
+                color: "var(--text-secondary)",
+              }}
+            >
+              {step.descripcion}
+            </p>
+          </div>
+        </div>
 
         <label className="tour-checkbox">
           <input
