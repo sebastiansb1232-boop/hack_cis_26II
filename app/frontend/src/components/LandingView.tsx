@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
+  CalendarCheck,
+  Car,
+  Gauge,
   Lock,
+  Route,
   Shield,
   ShieldCheck,
-  Sparkles,
-  Wifi,
 } from "lucide-react";
 import { FlickerGrid } from "./FlickerGrid";
 import { GostiCarSprite } from "./GostiCarSprite";
@@ -245,7 +247,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           }`}
         >
           <span className="landing-pill">
-            <Sparkles size={13} color="#38BDF8" aria-hidden="true" />
+            <Car size={13} color="#38BDF8" aria-hidden="true" />
             EL DORADO Y ASOCIADOS · RETO MILLENNIUM
           </span>
 
@@ -254,7 +256,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           </h1>
 
           <p className="landing-subtitle">
-            Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga de cobranza y evita el ghosting.
+            Inteligencia preventiva para cobranzas en arrendamiento de autos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga y evita el ghosting.
           </p>
 
           <div
@@ -287,6 +289,21 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
               Descubre cómo funciona
               <ArrowDown size={15} aria-hidden="true" />
             </button>
+          </div>
+
+          <div className="landing-context-strip" aria-label="Capacidades de flota vehicular">
+            <span className="landing-context-chip">
+              <Car size={13} color="#38BDF8" aria-hidden="true" />
+              <span>Flota conectada GPS</span>
+            </span>
+            <span className="landing-context-chip">
+              <CalendarCheck size={13} color="#38BDF8" aria-hidden="true" />
+              <span>Cuotas semanales</span>
+            </span>
+            <span className="landing-context-chip">
+              <Route size={13} color="#38BDF8" aria-hidden="true" />
+              <span>Ruta histórica bajo demanda</span>
+            </span>
           </div>
         </section>
 
@@ -329,7 +346,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
       >
         <div className="landing-section-head">
           <span className="landing-pill">FLUJO OPERATIVO PREVENTIVO</span>
-          <h2>De la telemetría a una gestión humana efectiva</h2>
+          <h2>De la telemetría vehicular a una gestión humana efectiva</h2>
         </div>
 
         <div className="landing-grid">
@@ -340,11 +357,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Sparkles size={18} color="#38BDF8" aria-hidden="true" />
+              <Car size={18} color="#38BDF8" aria-hidden="true" />
             </div>
             <h3>1. Priorización preventiva (Top 20%)</h3>
             <p>
-              Combina historial de pagos y telemetría GPS al corte para detectar contratos en riesgo antes de que superen los 7 días de atraso.
+              Combina historial de cuotas y telemetría GPS de cada auto arrendado para detectar contratos en riesgo antes de que superen los 7 días de atraso.
             </p>
           </article>
 
@@ -355,7 +372,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Wifi size={18} color="#38BDF8" aria-hidden="true" />
+              <Gauge size={18} color="#38BDF8" aria-hidden="true" />
             </div>
             <h3>2. Semáforo de Contactabilidad y 3 Carriles</h3>
             <p>
@@ -428,7 +445,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             revealed["closing-sub"] ? "is-visible" : ""
           }`}
         >
-          Priorización preventiva y contacto humano para cuidar cada unidad y cada cuota.
+          Priorización preventiva y contacto humano para cuidar cada auto arrendado y cada cuota.
         </p>
         <div
           data-reveal-id="closing-cta"

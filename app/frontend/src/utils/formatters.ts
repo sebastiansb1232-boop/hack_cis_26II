@@ -1,4 +1,4 @@
-import type { EstadoGestion } from "../types/api";
+import type { EstadoGestion, NivelSeveridad } from "../types/api";
 
 export const CARRIL_META: Record<
   string,
@@ -90,6 +90,57 @@ export const ESTADO_GESTION_LABELS: Record<EstadoGestion, string> = {
   devolucion_voluntaria: "Devolución voluntaria",
   descartado: "Descartado",
 };
+
+export interface SeveridadMeta {
+  nivel: "VERDE" | "AMBAR" | "NARANJA" | "ROJO";
+  etiqueta: string;
+  descripcion: string;
+  toneClass: "sev-verde" | "sev-ambar" | "sev-naranja" | "sev-rojo";
+}
+
+export const SEVERIDAD_META: Record<
+  "VERDE" | "AMBAR" | "NARANJA" | "ROJO",
+  SeveridadMeta
+> = {
+  ROJO: {
+    nivel: "ROJO",
+    etiqueta: "Severidad Rojo",
+    descripcion: "Riesgo crítico (≥ 80%): requiere intervención preventiva prioritaria.",
+    toneClass: "sev-rojo",
+  },
+  NARANJA: {
+    nivel: "NARANJA",
+    etiqueta: "Severidad Naranja",
+    descripcion: "Riesgo alto (65%–79%): gestionar antes del vencimiento semanal.",
+    toneClass: "sev-naranja",
+  },
+  AMBAR: {
+    nivel: "AMBAR",
+    etiqueta: "Severidad Ámbar",
+    descripcion: "Riesgo moderado (35%–64%): seguimiento preventivo según franja.",
+    toneClass: "sev-ambar",
+  },
+  VERDE: {
+    nivel: "VERDE",
+    etiqueta: "Severidad Verde",
+    descripcion: "Riesgo bajo (< 35%): comportamiento estable o protegido.",
+    toneClass: "sev-verde",
+  },
+};
+
+export function formatSeveridad(
+  nivel?: NivelSeveridad | null,
+  probabilidad?: number | null
+): SeveridadMeta {
+  if (nivel === "ROJO" || nivel === "NARANJA" || nivel === "AMBAR" || nivel === "VERDE") {
+    return SEVERIDAD_META[nivel];
+  }
+  const p = typeof probabilidad === "number" && !Number.isNaN(probabilidad) ? probabilidad : 0;
+  if (p >= 0.8) return SEVERIDAD_META.ROJO;
+  if (p >= 0.65) return SEVERIDAD_META.NARANJA;
+  if (p >= 0.35) return SEVERIDAD_META.AMBAR;
+  return SEVERIDAD_META.VERDE;
+}
 
 export const PROTECCION_META: Record<
   string,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowUpDown,
@@ -10,9 +10,11 @@ import {
   HelpCircle,
   Loader2,
   RefreshCw,
+  Search,
   Shield,
   Sparkles,
   Users,
+  X,
 } from "lucide-react";
 import type {
   AlertaContrato,
@@ -27,6 +29,7 @@ import {
   formatEstadoGestion,
   formatFranja,
   formatPercent,
+  formatSeveridad,
 } from "../utils/formatters";
 import { ClientActionRail } from "./ClientActionRail";
 import { InfoTooltip } from "./InfoTooltip";
@@ -153,6 +156,27 @@ export function AgendaView({
 }: AgendaViewProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<10 | 25 | 50>(10);
+  const [inspectedContract, setInspectedContract] = useState<AlertaContrato | null>(null);
+  const closeFloatBtnRef = useRef<HTMLButtonElement | null>(null);
+  const lastLupitaTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!inspectedContract) return;
+    closeFloatBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setInspectedContract(null);
+        lastLupitaTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [inspectedContract]);
+
+  function closeInspectedModal() {
+    setInspectedContract(null);
+    lastLupitaTriggerRef.current?.focus();
+  }
 
   const visibleItems = useMemo(() => {
     const filtered = items.filter((item) => {
@@ -557,6 +581,9 @@ export function AgendaView({
                       <th scope="col">Carril y situación</th>
                       <th scope="col">Contacto sugerido</th>
                       <th scope="col">Gestión</th>
+                      <th scope="col" style={{ width: 46, textAlign: "center" }}>
+                        <span className="sr-only">Ver semáforo del cliente</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -645,6 +672,22 @@ export function AgendaView({
                               {formatEstadoGestion(c.gestion_humana?.estado)}
                             </span>
                           </td>
+                          <td style={{ textAlign: "center" }}>
+                            <button
+                              type="button"
+                              className="agenda-lupita-btn"
+                              aria-label={`Ver semáforo de ${c.id_contrato}`}
+                              title="Ver semáforo del cliente"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                lastLupitaTriggerRef.current = e.currentTarget;
+                                setInspectedContract(c);
+                              }}
+                              onKeyDown={(e) => e.stopPropagation()}
+                            >
+                              <Search size={14} aria-hidden="true" />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -657,32 +700,67 @@ export function AgendaView({
                   const semaforo = getContactSemaforoBadge(c);
                   const isSelected = c.id_contrato === selectedId;
                   return (
-                  <button
+                  <div
                     key={c.id_contrato}
-                    type="button"
-                    aria-pressed={isSelected}
                     className={`card mobile-card-btn ${isSelected ? "selected" : ""}`}
-                    onClick={() => onSelectContract(c.id_contrato)}
-                    style={{
-                      padding: 12,
-                      textAlign: "left",
-                    }}
+                    style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6 }}
                   >
                     <div
                       style={{
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
-                        marginBottom: 4,
+                        gap: 8,
                       }}
                     >
-                      <strong>
-                        {c.id_contrato} · {c.codigo_unidad}
-                      </strong>
-                      <span className={`badge tabular-nums ${prioridadBadgeClass(c.prioridad)}`}>
-                        {formatPercent(c.probabilidad_atraso, 0, "N/D")} · {c.prioridad}
-                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => onSelectContract(c.id_contrato)}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          padding: 0,
+                          textAlign: "left",
+                          color: "inherit",
+                          flex: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <strong>
+                            {c.id_contrato} · {c.codigo_unidad}
+                          </strong>
+                          <span className={`badge tabular-nums ${prioridadBadgeClass(c.prioridad)}`}>
+                            {formatPercent(c.probabilidad_atraso, 0, "N/D")} · {c.prioridad}
+                          </span>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="agenda-lupita-btn"
+                        aria-label={`Ver semáforo de ${c.id_contrato}`}
+                        title="Ver semáforo del cliente"
+                        onClick={(e) => {
+                          lastLupitaTriggerRef.current = e.currentTarget;
+                          setInspectedContract(c);
+                        }}
+                      >
+                        <Search size={14} aria-hidden="true" />
+                      </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectContract(c.id_contrato)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        textAlign: "left",
+                        color: "inherit",
+                        width: "100%",
+                      }}
+                    >
                     <div
                       style={{
                         display: "flex",
@@ -719,7 +797,8 @@ export function AgendaView({
                         {formatEstadoGestion(c.gestion_humana?.estado)}
                       </span>
                     </div>
-                  </button>
+                    </button>
+                  </div>
                   );
                 })}
               </div>
@@ -806,6 +885,127 @@ export function AgendaView({
           onGestionSaved={onGestionSaved}
         />
       </div>
+
+      {inspectedContract && (() => {
+        const sev = formatSeveridad(
+          inspectedContract.nivel_severidad,
+          inspectedContract.probabilidad_atraso
+        );
+        const sem = getContactSemaforoBadge(inspectedContract);
+        const co = inspectedContract.contacto_optimo;
+        return (
+          <div
+            className="semaforo-float-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="semaforo-float-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                closeInspectedModal();
+              }
+            }}
+          >
+            <div className="card semaforo-float-card">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <div className="section-eyebrow">Semáforo del cliente</div>
+                  <h2
+                    id="semaforo-float-title"
+                    style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}
+                  >
+                    {inspectedContract.id_contrato} · {inspectedContract.codigo_unidad}
+                  </h2>
+                </div>
+                <button
+                  ref={closeFloatBtnRef}
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  aria-label="Cerrar tarjeta de semáforo"
+                  onClick={closeInspectedModal}
+                  style={{ padding: 5, minHeight: 32 }}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "var(--radius-sm)",
+                  backgroundColor: "var(--gosti-surface-subtle)",
+                  border: "1px solid var(--gosti-border)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <span className={`sev-badge ${sev.toneClass}`}>
+                    <span className="sev-square" aria-hidden="true" />
+                    <span>{sev.etiqueta}</span>
+                  </span>
+                  <span className="tabular-nums" style={{ fontSize: 13, fontWeight: 700 }}>
+                    Riesgo estimado: {formatPercent(inspectedContract.probabilidad_atraso, 0, "N/D")}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  {sev.descripcion}
+                </div>
+              </div>
+
+              <div
+                className={`semaforo-box ${
+                  sem.cls === "badge-success"
+                    ? "semaforo-verde"
+                    : sem.cls === "badge-warn"
+                    ? "semaforo-ambar"
+                    : "semaforo-gris"
+                }`}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: 13 }}>
+                    Contactabilidad: {sem.label}
+                  </strong>
+                  <span className="badge badge-neutral" style={{ fontSize: 11 }}>
+                    {formatCanal(co?.canal_sugerido)}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12.5, marginTop: 6, color: "var(--text-secondary)" }}>
+                  Franja sugerida: <strong>{formatFranja(co?.franja_horaria)}</strong> · Pago habitual:{" "}
+                  <strong>{co?.dia_habitual_pago || "Sin patrón claro"}</strong>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={closeInspectedModal}
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    onSelectContract(inspectedContract.id_contrato);
+                    closeInspectedModal();
+                  }}
+                >
+                  Seleccionar contrato
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

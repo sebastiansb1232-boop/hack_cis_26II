@@ -19,6 +19,8 @@ export type MotivoProteccion =
 
 export type Prioridad = "ALTA" | "MEDIA" | "BAJA" | string;
 
+export type NivelSeveridad = "VERDE" | "AMBAR" | "NARANJA" | "ROJO" | string;
+
 export type EstadoGestion =
   | "pendiente"
   | "contactado"
@@ -142,6 +144,7 @@ export interface AlertaContrato {
   arquetipo_id: ArquetipoId | string;
   arquetipo_etiqueta: string;
   prioridad: Prioridad;
+  nivel_severidad?: NivelSeveridad;
   tono_gestion: string;
   estado_gps: "ACTIVO" | "SIN_SENAL" | string;
   bloqueo_activo: boolean;

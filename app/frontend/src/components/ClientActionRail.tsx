@@ -34,6 +34,7 @@ import {
   formatFranja,
   formatNumber,
   formatPercent,
+  formatSeveridad,
   formatSignedPercent,
 } from "../utils/formatters";
 import { HistoricalRouteMap } from "./HistoricalRouteMap";
@@ -308,6 +309,7 @@ export function ClientActionRail({
   const km30 = detalle.pulso_operativo?.km_diarios_base_30d ?? null;
   const maxKm = Math.max(km7 ?? 0, km30 ?? 0, 1);
   const semaforo = getSemaforoInfo(detalle);
+  const severidad = formatSeveridad(detalle.nivel_severidad, detalle.probabilidad_atraso);
 
   return (
     <section
@@ -380,6 +382,13 @@ export function ClientActionRail({
             </div>
 
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <span
+                className={`sev-badge ${severidad.toneClass}`}
+                title={severidad.descripcion}
+              >
+                <span className="sev-square" aria-hidden="true" />
+                <span>{severidad.etiqueta}</span>
+              </span>
               <span
                 className="badge"
                 style={{ backgroundColor: "rgba(255,255,255,0.16)", color: "#FFFFFF" }}
@@ -1110,6 +1119,15 @@ export function ClientActionRail({
               <div className="kv-item">
                 <span className="kv-label">Tono de gestión</span>
                 <span className="kv-value">{detalle.tono_gestion}</span>
+              </div>
+              <div className="kv-item">
+                <span className="kv-label">Salud de riesgo</span>
+                <span className="kv-value">
+                  <span className={`sev-badge ${severidad.toneClass}`} title={severidad.descripcion}>
+                    <span className="sev-square" aria-hidden="true" />
+                    <span>{severidad.etiqueta}</span>
+                  </span>
+                </span>
               </div>
             </div>
 

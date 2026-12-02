@@ -23,6 +23,7 @@ VALID_ARQUETIPOS = {
     "RIESGO_INCUMPLIMIENTO",
 }
 VALID_PRIORIDADES = {"ALTA", "MEDIA", "BAJA"}
+VALID_SEVERIDADES = {"VERDE", "AMBAR", "NARANJA", "ROJO"}
 VALID_MOTIVOS_PROTECCION = {
     "PREPAGADO_TOTAL",
     "PREPAGADO_PARCIAL_SEM45",
@@ -200,6 +201,8 @@ def validate_all_outputs(
             raise ValueError(f"arquetipo_id inválido para {cli}: {a.get('arquetipo_id')}")
         if a.get("prioridad") not in VALID_PRIORIDADES:
             raise ValueError(f"prioridad inválida para {cli}: {a.get('prioridad')}")
+        if a.get("nivel_severidad") is not None and a.get("nivel_severidad") not in VALID_SEVERIDADES:
+            raise ValueError(f"nivel_severidad inválido para {cli}: {a.get('nivel_severidad')}")
         if not (0.0 <= float(a["probabilidad_atraso"]) <= 1.0):
             raise ValueError(f"Probabilidad fuera de [0, 1] para {cli}")
 
