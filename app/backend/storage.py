@@ -31,6 +31,23 @@ ESTADOS_VALIDOS = frozenset(
         "descartado",
     }
 )
+SEVERIDADES_VALIDAS = frozenset({"VERDE", "AMBAR", "NARANJA", "ROJO"})
+
+
+def _infer_nivel_severidad(item: dict[str, Any]) -> str:
+    """Deriva nivel_severidad aditivo cuando un JSON previo no lo incluye."""
+    existing = item.get("nivel_severidad")
+    if isinstance(existing, str) and existing in SEVERIDADES_VALIDAS:
+        return existing
+    raw_prob = item.get("probabilidad_atraso")
+    prob = float(raw_prob) if raw_prob is not None else 0.0
+    if prob >= 0.80:
+        return "ROJO"
+    if prob >= 0.65:
+        return "NARANJA"
+    if prob >= 0.35:
+        return "AMBAR"
+    return "VERDE"
 
 
 def _read_local_json(directory: Path, filename: str) -> dict[str, Any]:
@@ -288,6 +305,9 @@ class DataStore:
             key=lambda x: float(x.get("probabilidad_atraso") or 0.0),
             reverse=True,
         )
+        for item in sorted_items:
+            if not item.get("nivel_severidad"):
+                item["nivel_severidad"] = _infer_nivel_severidad(item)
         index = {
             str(item["id_contrato"]): item
             for item in sorted_items

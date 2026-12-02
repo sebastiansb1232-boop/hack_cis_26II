@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
+  CalendarCheck,
+  Car,
+  Gauge,
   Lock,
-  Shield,
+  Route,
   ShieldCheck,
-  Sparkles,
-  Wifi,
+  UserCheck,
 } from "lucide-react";
 import { FlickerGrid } from "./FlickerGrid";
 import { GostiCarSprite } from "./GostiCarSprite";
@@ -245,7 +247,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           }`}
         >
           <span className="landing-pill">
-            <Sparkles size={13} color="#38BDF8" aria-hidden="true" />
+            <Car size={13} color="#38BDF8" aria-hidden="true" />
             EL DORADO Y ASOCIADOS · RETO MILLENNIUM
           </span>
 
@@ -254,7 +256,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
           </h1>
 
           <p className="landing-subtitle">
-            Inteligencia preventiva para cobranzas y gestión de activos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga de cobranza y evita el ghosting.
+            Inteligencia preventiva para cobranzas en arrendamiento de autos. Anticipa el riesgo de atraso, mejora la contactabilidad sin fatiga y evita el ghosting.
           </p>
 
           <div
@@ -287,6 +289,21 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
               Descubre cómo funciona
               <ArrowDown size={15} aria-hidden="true" />
             </button>
+          </div>
+
+          <div className="landing-context-strip" aria-label="Capacidades de flota vehicular">
+            <span className="landing-context-chip">
+              <Car size={13} color="#38BDF8" aria-hidden="true" />
+              <span>Flota conectada GPS</span>
+            </span>
+            <span className="landing-context-chip">
+              <CalendarCheck size={13} color="#38BDF8" aria-hidden="true" />
+              <span>Cuotas semanales</span>
+            </span>
+            <span className="landing-context-chip">
+              <Route size={13} color="#38BDF8" aria-hidden="true" />
+              <span>Ruta histórica bajo demanda</span>
+            </span>
           </div>
         </section>
 
@@ -328,8 +345,8 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         }`}
       >
         <div className="landing-section-head">
-          <span className="landing-pill">FLUJO OPERATIVO PREVENTIVO</span>
-          <h2>De la telemetría a una gestión humana efectiva</h2>
+          <span className="landing-pill">MÁS ALLÁ DEL SCORE DE RIESGO</span>
+          <h2>No solo predecimos quién se atrasa: perfilamos cómo acompañar cada caso</h2>
         </div>
 
         <div className="landing-grid">
@@ -340,11 +357,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Sparkles size={18} color="#38BDF8" aria-hidden="true" />
+              <Car size={18} color="#38BDF8" aria-hidden="true" />
             </div>
-            <h3>1. Priorización preventiva (Top 20%)</h3>
+            <h3>1. Triage Anti-Ghosting en 3 Carriles</h3>
             <p>
-              Combina historial de pagos y telemetría GPS al corte para detectar contratos en riesgo antes de que superen los 7 días de atraso.
+              Separa el porqué del riesgo (Salud del Activo, Estrés de Flujo y Telemetría y Control) y aparta fallas técnicas GPS en conductores al día o prepagados para evitar cobranza indebida.
             </p>
           </article>
 
@@ -355,11 +372,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Wifi size={18} color="#38BDF8" aria-hidden="true" />
+              <Gauge size={18} color="#38BDF8" aria-hidden="true" />
             </div>
-            <h3>2. Semáforo de Contactabilidad y 3 Carriles</h3>
+            <h3>2. Semáforo de Fricción Vial y Canal</h3>
             <p>
-              Separa salud del activo, estrés de flujo y telemetría. Identifica la franja histórica con menor fricción vial y el canal ideal para lograr contacto efectivo sin hostigamiento.
+              Cruza la telemetría histórica de congestión y el día habitual de pago para elegir la franja con menor estrés al volante y decidir entre llamada preventiva o WhatsApp corto de 1 dígito.
             </p>
           </article>
 
@@ -370,11 +387,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Shield size={18} color="#38BDF8" aria-hidden="true" />
+              <UserCheck size={18} color="#38BDF8" aria-hidden="true" />
             </div>
-            <h3>3. Escudo Anti-Fricción</h3>
+            <h3>3. Perfil Operativo y Guía de Gestión</h3>
             <p>
-              Protege cuotas prepagadas (total o solo semana 45) y fallas técnicas GPS al día para no incomodar ni desgastar la relación con el conductor.
+              Resume cada contrato en un expediente accionable: arquetipo y resiliencia del conductor, motivos explicables, ruta histórica bajo demanda, checklist de servicios en CRM y guion de rescate listo para gestionar.
             </p>
           </article>
         </div>
@@ -428,7 +445,7 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             revealed["closing-sub"] ? "is-visible" : ""
           }`}
         >
-          Priorización preventiva y contacto humano para cuidar cada unidad y cada cuota.
+          Priorización preventiva y contacto humano para cuidar cada auto arrendado y cada cuota.
         </p>
         <div
           data-reveal-id="closing-cta"

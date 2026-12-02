@@ -84,6 +84,7 @@ def test_resumen_and_alertas_filters(client: TestClient):
     probs = [float(i.get("probabilidad_atraso") or 0.0) for i in body["items"]]
     assert probs == sorted(probs, reverse=True)
     assert all("trayecto_historico" not in i for i in body["items"])
+    assert all(i.get("nivel_severidad") in {"VERDE", "AMBAR", "NARANJA", "ROJO"} for i in body["items"])
 
     # Filtro Escudo Anti-Fricción
     res_p = client.get("/api/v1/alertas?solo_protegidos=true", headers=headers)

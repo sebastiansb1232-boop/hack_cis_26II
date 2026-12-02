@@ -155,6 +155,18 @@ def _prioridad_label(prob: float, rules: ReglasCobranza) -> str:
     return "BAJA"
 
 
+def _severidad_label(prob: float, rules: ReglasCobranza) -> str:
+    """Clasifica severidad de riesgo en Verde / Ámbar / Naranja / Rojo según umbrales."""
+    u = rules.umbrales
+    if prob >= u.severidad_rojo_prob:
+        return "ROJO"
+    if prob >= u.severidad_naranja_prob:
+        return "NARANJA"
+    if prob >= u.severidad_ambar_prob:
+        return "AMBAR"
+    return "VERDE"
+
+
 def _tramo_antiguedad_info(antiguedad: Any) -> tuple[str, str]:
     """Devuelve (segmento_antiguedad, tramo_antiguedad_legible)."""
     if pd.isna(antiguedad) or float(antiguedad) <= 12:
@@ -503,6 +515,7 @@ def build_triage_and_explanations(
                 "arquetipo_id": arquetipo_id,
                 "arquetipo_etiqueta": arquetipo_etiqueta,
                 "prioridad": _prioridad_label(prob, rules),
+                "nivel_severidad": _severidad_label(prob, rules),
                 "tono_gestion": tono_gestion,
                 "estado_gps": estado_gps,
                 "bloqueo_activo": bool(bloqueo_activo),

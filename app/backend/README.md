@@ -4,8 +4,8 @@ Servicio **FastAPI** de producción/demo cloud según la especificación congela
 
 ## Características
 - **Autenticación Bearer obligatoria** (`POST /api/v1/auth/login` con `hmac.compare_digest` y `401` en todos los endpoints de datos sin token).
-- **Lectura ultra rápida en RAM con índice O(1)** por `id_contrato`, ordenamiento precalculado, compresión **GZip** y cabeceras de seguridad (`Cache-Control: no-store`).
-- **Origen de datos dual:** local (`MILLENNIUM_DATA_DIR=mocks` o `data/serving`) o **Azure Blob Storage privado** (`MILLENNIUM_DATA_DIR=azure` + `AZURE_STORAGE_CONNECTION_STRING` + `AZURE_BLOB_CONTAINER=serving`).
+- **Lectura ultra rápida en RAM con índice O(1)** por `id_contrato`, respaldo automático de `nivel_severidad` (`ROJO`/`NARANJA`/`AMBAR`/`VERDE`) en `storage.py`, ordenamiento precalculado, compresión **GZip** y cabeceras de seguridad (`Cache-Control: no-store`).
+- **Origen de datos dual y trayectos bajo demanda:** local (`MILLENNIUM_DATA_DIR=mocks` o `data/serving`) o **Azure Blob Storage privado** (`MILLENNIUM_DATA_DIR=azure` + `AZURE_STORAGE_CONNECTION_STRING` + `AZURE_BLOB_CONTAINER=serving`). Soporta `?incluir_trayecto=true&dias=7|14` en `GET /api/v1/contratos/{id_contrato}` leyendo `trayectos_horarios.parquet` bajo demanda para una sola unidad seleccionada.
 - **Recarga en caliente autenticada:** `POST /api/v1/admin/reload` actualiza los JSON desde Azure Blob o disco sin reiniciar App Service.
 - **Persistencia híbrida de gestiones (`PATCH /api/v1/contratos/{id_contrato}/gestion`):** SQLite si se define `GESTIONES_DB_PATH` (ej. `/home/data/gestiones.db` en Azure) o memoria RAM como fallback automático.
 

@@ -4,7 +4,7 @@
 **Sponsor / Reto:** Millennium (*Del volante a la cuota*: anticipación de atrasos con telemetría GPS e historial de pagos)  
 **Equipo:** El Dorado y Asociados  
 **Construcción:** Sábado 28 de noviembre al miércoles 2 de diciembre de 2026 (4:00 p. m.) · **Gran Final:** Sábado 5 de diciembre de 2026  
-**Versión:** 1.7 (Congelada para ejecución) — Cloud Privado Autorizado + Semáforo Anti-Ghosting (Fricción Vial) + Precisiones API v1 + Contrato `schema_version: "1.5"` (30 de noviembre de 2026)
+**Versión:** 1.7 (Actualizada al código vigente) — Cloud Privado Autorizado + Semáforo Anti-Ghosting (Fricción Vial) + `nivel_severidad` + Mapa Histórico Bajo Demanda + Entregables 1 y 2 (`schema_version: "1.5"`) (2 de diciembre de 2026)
 
 ---
 
@@ -25,11 +25,11 @@ A partir de estos insumos reales definimos tres pilares de ejecución:
 | Dimensión | Decisión |
 | :--- | :--- |
 | **Fuentes de datos reales** | Exclusivamente (1) `millennium-cuotas-y-pagos-1nov.xlsx` (o CSV) y (2) `Integrations API v1` (`GET /code/{code}`). Cualquier referencia abierta de tráfico (si se usa) se precarga en local; nunca se envían coordenadas a APIs externas. |
-| **Propósito central** | Prioridad 1: CSV obligatorio con probabilidades predichas y ranking Top 20% para las **984 cuotas** del 2–15 de noviembre. Prioridad 2: Consola **Triage Anti-Ghosting** en 3 carriles + Escudo Anti-Fricción + Hallazgo Bonus. |
+| **Propósito central** | Prioridad 1: CSVs oficiales con probabilidades predichas y ranking Top 20%: **Entregable 1** a nivel contrato (`492` contratos en `outputs/evaluacion_predicciones.csv`, ADR-0001) y **Entregable 2** a nivel cuota (`702` cuotas en `outputs/predicciones_cuota.csv` con ingesta incremental nov 2–8, ADR-0003). Prioridad 2: Consola **Gosti** (Triage Anti-Ghosting en 3 carriles + `nivel_severidad` + Escudo Anti-Fricción + Hallazgo Bonus). |
 | **Público objetivo** | **Usuario directo:** analistas y gestores de cobranzas de Millennium (operadores del CRM interno). **Decisor estratégico (Jurado):** líderes de Riesgos, Operaciones y Tecnología. *(El conductor es beneficiario indirecto).* |
-| **Diferenciador clave** | **Consola Triage + Agenda Priorizada:** separa en 3 carriles (`Salud del Activo`, `Estrés de Flujo`, `Telemetría y Control`), añade **Semáforo de Fricción Vial por Franja Histórica** (evitar llamar en hora punta/congestión), día habitual de pago, selector **Llamada preventiva vs. Guion WhatsApp copiable (1 dígito)**, **Resiliencia condicional**, **Escudo Anti-Fricción** y **Guía de servicios Millennium/Lizzo a verificar en CRM**. |
-| **Arquitectura y Cloud** | Batch ML al corte `2026-11-01` + Caché privada en Backend Cloud (FastAPI con login obligatorio y **3 endpoints core de datos**, `schema_version: "1.5"`) + Frontend React/Next.js. Nunca se pinta un mapa de rutas con coordenadas exactas. |
-| **Privacidad (Ley N.° 29733)** | Almacenamiento cloud estrictamente privado; cero datos, tokens o contraseñas en Git; demo web protegida con usuario y contraseña; descarte de `lat`, `lng` y `address` en ETL; borrado total de nube, snapshots/logs y copias locales al finalizar el evento. |
+| **Diferenciador clave** | **Consola Gosti + Agenda Priorizada:** separa en 3 carriles (`Salud del Activo`, `Estrés de Flujo`, `Telemetría y Control`), añade clasificación aditiva de salud de riesgo **`nivel_severidad`** (`VERDE` / `AMBAR` / `NARANJA` / `ROJO`), **Semáforo de Fricción Vial por Franja Histórica** (evitar llamar en hora punta/congestión), tarjeta flotante de semáforo por fila (lupita en Agenda), día habitual de pago, selector **Llamada preventiva vs. Guion WhatsApp copiable (1 dígito)**, **Resiliencia condicional**, **Escudo Anti-Fricción** y **Guía de servicios Millennium/Lizzo a verificar en CRM**. |
+| **Arquitectura y Cloud** | Batch ML (`<= 2026-11-01` y corte incremental `2026-11-08`) + Azure Blob Storage privado (`raw/` y `serving/`) + Backend Cloud FastAPI (`app/backend/`, Azure App Service, login obligatorio, `schema_version: "1.5"`, persistencia SQLite de gestiones y `/admin/reload`) + Frontend React/TypeScript/Vite (`app/frontend/`, Render Static Site). |
+| **Privacidad (Ley N.° 29733)** | Almacenamiento cloud estrictamente privado; cero datos, tokens o contraseñas en Git; demo web protegida con usuario y contraseña; cero `lat`/`lng`/`address` en listados (`/api/v1/alertas`) ni mapas globales de flota; mapa histórico OpenStreetMap/Leaflet habilitado **únicamente bajo demanda** para una sola unidad seleccionada (`?incluir_trayecto=true&dias=7|14`) desde `trayectos_horarios.parquet` privado sin direcciones ni coordenadas textuales; borrado total al finalizar el evento. |
 
 ---
 
@@ -157,36 +157,48 @@ Calculado estrictamente sobre el histórico de la unidad (`<= 2026-11-01`) en **
 4. **Día habitual de pago (`dia_habitual_pago`):** Moda del día de la semana de pagos completados desde el Excel/CSV.
 5. **Resiliencia condicional (`resiliencia`):** `VETERANO_53_PLUS` recibe *"Acuerdo fraccionado exprés"* solo en `CAIDA_SUBITA_ACTIVIDAD` / `ESTRES_LIQUIDEZ`; en `RIESGO_INCUMPLIMIENTO` recibe *"Plan de recuperación con supervisor o evaluación de salida ordenada (Devolución Voluntaria)"*.
 
-### 5.5. Resumen de API Cloud simplificada (`schema_version: "1.5"`)
-* `GET /api/v1/health` (público, sin datos sensibles)
+### 5.5. Clasificación aditiva de salud de riesgo (`nivel_severidad`)
+Además de la probabilidad continua (`probabilidad_atraso`) y del Semáforo Anti-Ghosting (que mide fricción vial/contactabilidad), la capa de triage (`ml/explain_and_triage.py`, parametrizada en `config/reglas_cobranza.json`) asigna un nivel discreto de severidad sin alterar las probabilidades de los CSVs oficiales:
+* **`ROJO`** (`probabilidad_atraso >= 0.80`): riesgo crítico; intervención preventiva prioritaria.
+* **`NARANJA`** (`0.65 <= probabilidad_atraso < 0.80`): riesgo elevado; seguimiento cercano en la semana.
+* **`AMBAR`** (`0.35 <= probabilidad_atraso < 0.65`): riesgo moderado; monitoreo preventivo.
+* **`VERDE`** (`probabilidad_atraso < 0.35`): riesgo bajo / saludable.
+
+En la interfaz (`CarteraView.tsx`, `ClientActionRail.tsx` y tarjeta flotante de `AgendaView.tsx`) se presenta con insignia propia (`.sev-badge`), manteniéndolo visualmente distinto del Semáforo de Contactabilidad (`Baja fricción` / `Alta fricción` / `Sin ventana GPS`).
+
+### 5.6. Resumen de API Cloud (`app/backend/`, `schema_version: "1.5"`)
+* `GET /api/v1/health` (público, sin datos sensibles; devuelve `schema_version` y `data_mode`)
 * `POST /api/v1/auth/login` (valida `DEMO_USER` / `DEMO_PASSWORD` desde env vars; entrega token Bearer)
 * `GET /api/v1/resumen` (protegido: KPIs, Recall@20% Global + Nuevos, conteos Escudo, Bonus)
-* `GET /api/v1/alertas` (protegido: 492 contratos; filtros `solo_top20`, `carril`, `franja`, `canal`, `alerta_invisible`, `solo_protegidos`, `q`)
-* `GET /api/v1/contratos/{id_contrato}` (protegido: ficha Triage completa + Semáforo Anti-Ghosting + guion WhatsApp copiable)
-* `PATCH /api/v1/contratos/{id_contrato}/gestion` *(opcional / en memoria para demo; se pierde al reiniciar y no sustituye al CRM)*.
+* `GET /api/v1/alertas` (protegido: 492 contratos; incluye `nivel_severidad`; filtros `solo_top20`, `carril`, `franja`, `canal`, `alerta_invisible`, `solo_protegidos`, `motivo_proteccion`, `q`)
+* `GET /api/v1/contratos/{id_contrato}` (protegido: ficha Triage completa + `nivel_severidad` + Semáforo Anti-Ghosting + guion WhatsApp copiable; admite `?incluir_trayecto=true&dias=7|14` para mapa histórico bajo demanda de una sola unidad)
+* `PATCH /api/v1/contratos/{id_contrato}/gestion` (protegido: persiste estado de gestión en SQLite vía `GESTIONES_DB_PATH` o RAM como fallback)
+* `GET /api/v1/admin/status` y `POST /api/v1/admin/reload` (protegidos: diagnóstico booleano de `raw/` y recarga en caliente desde Azure Blob `serving/` sin reiniciar App Service).
 
 ---
 
 ## 6. Estructura del repositorio, roles y ejecución al miércoles 2 dic (4:00 p. m.)
 
 ```text
-millennium-risk/
-├── .env.example                 # MILLENNIUM_API_KEY, DEMO_USER, DEMO_PASSWORD, DEMO_SECRET_TOKEN
+hack_cis_26II/
+├── .env.example                 # MILLENNIUM_API_KEY, DEMO_USER, DEMO_PASSWORD, DEMO_SECRET_TOKEN, AZURE_*
 ├── .gitignore                   # BLOQUEA data/, outputs/, .env, *.xlsx, *.parquet, *.db
 ├── config/
-│   └── reglas_cobranza.json     # [Rol 4: Negocio] 3 Carriles, guía CRM, guiones neutrales y regla_dinamica
-├── mocks/                       # [Sync #1] 10 alertas + protegidos sintéticos (schema_version: "1.5")
+│   └── reglas_cobranza.json     # [Rol 4: Negocio] Umbrales (incl. nivel_severidad), 3 Carriles, guía CRM y guiones
+├── mocks/                       # 11 contratos sintéticos (schema_version: "1.5", incluye nivel_severidad)
 │   ├── alertas_cobranza.json
 │   └── resumen_modelo.json
-├── ingesta/                     # [Rol 1: Backend] fetch_gps.py (API v1, paginación, UTC->Lima)
-├── ml/                          # [Rol 2: Data & ML] baseline, features, modelo, SHAP, triage, validate
-├── backend/                     # [Rol 1: Backend] FastAPI cloud (Auth + 3 endpoints core)
-├── frontend/                    # [Rol 3: Frontend] Login + Consola Triage + Agenda Priorizada
-├── docs/                        # [Rol 4: Negocio] Documentación técnica y arquitectura
-├── data/                        # IGNORADO EN GIT (almacenamiento privado cloud/local; borrar al cierre)
-│   ├── raw/                     # Excel/CSV + gps_tramos.parquet + gps_eventos.parquet + ingesta_log.json
-│   └── serving/                 # alertas_cobranza.json + resumen_modelo.json
-└── outputs/                     # IGNORADO EN GIT -> evaluacion_predicciones.csv (984 filas)
+├── ingesta/                     # [Rol 1: Backend] fetch_gps.py + fetch_trayectos.py (API v1, UTC->Lima, Azure raw/serving)
+├── ml/                          # [Rol 2: Data & ML] clean_excel, features, train_validate, train_cuota, explain_and_triage, validate_outputs
+├── app/
+│   ├── backend/                 # [Rol 1: Backend] FastAPI cloud (Auth, /api/v1/*, Azure Blob + caché disco + SQLite gestiones)
+│   └── frontend/                # [Rol 3: Frontend] Consola Gosti (Landing, Login, Agenda + lupita semáforo, Cartera, Resumen, Tour, Claro/Oscuro)
+├── tests/                       # Suite pytest (pipeline ML, validador QA y backend FastAPI)
+├── docs/                        # Documentación técnica, arquitectura y ADRs (0001–0003)
+├── data/                        # IGNORADO EN GIT (espejo local / Azure Blob privado; borrar al cierre)
+│   ├── raw/                     # Excel + gps_tramos*.parquet + gps_eventos*.parquet + ingesta_log*.json
+│   └── serving/                 # alertas_cobranza.json + resumen_modelo.json + trayectos_horarios.parquet
+└── outputs/                     # IGNORADO EN GIT -> evaluacion_predicciones.csv (492) + predicciones_cuota.csv (702)
 ```
 
 | Rama | Rol (4 personas) | Carpeta | Entregables paralelos sin bloqueos |

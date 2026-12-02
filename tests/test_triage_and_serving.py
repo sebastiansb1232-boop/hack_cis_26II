@@ -21,6 +21,8 @@ def test_load_default_rules_has_required_sections() -> None:
     assert "ESTRES_FLUJO" in rules.guiones_whatsapp
     assert len(rules.arquetipos) == 6
     assert len(rules.referencia_trafico_lima.bloques_hora_punta) == 2
+    assert rules.umbrales.severidad_rojo_prob > rules.umbrales.severidad_naranja_prob
+    assert rules.umbrales.severidad_naranja_prob >= rules.umbrales.severidad_ambar_prob
 
 
 def test_baseline_pipeline_exports_full_v15_serving_bundle_with_shap_and_shield(
@@ -63,6 +65,8 @@ def test_baseline_pipeline_exports_full_v15_serving_bundle_with_shap_and_shield(
     assert by_id["CLI10000"]["motivo_proteccion"] == "PREPAGADO_TOTAL"
     assert by_id["CLI10000"]["probabilidad_atraso"] == 0.0
     assert by_id["CLI10000"]["en_top_20"] is False
+    assert by_id["CLI10000"]["nivel_severidad"] == "VERDE"
+    assert all(c["nivel_severidad"] in {"VERDE", "AMBAR", "NARANJA", "ROJO"} for c in items)
 
     # Orden descendente por probabilidad_atraso
     probs = [c["probabilidad_atraso"] for c in items]

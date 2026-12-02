@@ -16,7 +16,8 @@ hack_cis_26II/
 ├── app/
 │   ├── frontend/          # Aplicación web Gosti (React + TypeScript + Vite) + dev-mock-server.mjs
 │   └── backend/           # Servicio FastAPI v1.7 (Auth Bearer + /api/v1/* leyendo data/serving/ o mocks/)
-├── ml/                    # Pipeline Data & ML (limpieza Excel, features pagos/GPS, LightGBM, SHAP, triage, validación)
+├── ingesta/               # Descarga batch Millennium Tracker API v1 (`fetch_gps.py`, `fetch_trayectos.py`)
+├── ml/                    # Pipeline Data & ML (limpieza Excel, features pagos/GPS, LightGBM, SHAP, triage, cuota, validación)
 ├── config/
 │   └── reglas_cobranza.json
 ├── mocks/                 # Contratos JSON sintéticos para desarrollo/demo sin datos reales
@@ -114,6 +115,7 @@ El backend en Azure corre con `MILLENNIUM_DATA_DIR=azure` (lee desde Azure Blob 
      - `"id_contrato"` (string único, índice O(1))
      - `"codigo_unidad"` (string)
      - `"probabilidad_atraso"` (float `0.0–1.0` o `null`)
+     - `"nivel_severidad"` (opcional/aditivo: `"VERDE"` | `"AMBAR"` | `"NARANJA"` | `"ROJO"`, con respaldo automático en `storage.py`)
      - `"en_top_20"` (bool), `"protegido"` (bool), `"motivo_proteccion"` (string o `null`)
      - `"carril_triage"` (`"SALUD_ACTIVO"` | `"ESTRES_FLUJO"` | `"TELEMETRIA_CONTROL"`)
      - `"alerta_invisible_gps"` (bool)
