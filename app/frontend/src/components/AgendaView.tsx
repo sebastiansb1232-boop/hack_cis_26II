@@ -5,6 +5,7 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
+  Compass,
   FilterX,
   HelpCircle,
   Loader2,
@@ -66,6 +67,7 @@ interface AgendaViewProps {
   onSelectContract: (id: string | null) => void;
   onToggleSaveForLater: (idContrato: string) => void;
   onOpenAyuda: () => void;
+  onStartTour?: () => void;
   onLoadTrayecto: (dias: 7 | 14) => void;
   onGestionSaved: (idContrato: string, gestion: GestionHumana) => void;
   onRetry: () => void;
@@ -144,6 +146,7 @@ export function AgendaView({
   onSelectContract,
   onToggleSaveForLater,
   onOpenAyuda,
+  onStartTour,
   onLoadTrayecto,
   onGestionSaved,
   onRetry,
@@ -254,12 +257,25 @@ export function AgendaView({
             <HelpCircle size={14} aria-hidden="true" />
             <span>¿Cómo se prioriza?</span>
           </button>
+
+          {onStartTour && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onStartTour}
+              style={{ fontSize: 12.5 }}
+            >
+              <Compass size={14} aria-hidden="true" />
+              <span>Tour guiado</span>
+            </button>
+          )}
         </div>
       </div>
 
       <div className="workspace-split">
         {/* Parte 1: 3 bandejas claras -> Filtros combinables -> Cola priorizada */}
         <div className="workspace-main">
+          <div data-tour="bandejas" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="triage-strip" role="tablist" aria-label="Bandejas de trabajo">
             <button
               id="tab-por-gestionar"
@@ -446,6 +462,7 @@ export function AgendaView({
               )}
             </div>
           </div>
+          </div>
 
           {filters.tab === "protegidos" && (
             <div className="alert-banner info">
@@ -458,6 +475,7 @@ export function AgendaView({
 
           <div
             id="agenda-list-panel"
+            data-tour="cola"
             role="tabpanel"
             aria-labelledby={`tab-${filters.tab.replace("_", "-")}`}
             style={{ display: "flex", flexDirection: "column", gap: 10 }}

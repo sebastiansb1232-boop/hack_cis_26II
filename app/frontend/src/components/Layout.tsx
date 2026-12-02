@@ -5,14 +5,17 @@ import {
   CalendarClock,
   HelpCircle,
   LogOut,
+  Moon,
   Search,
   Settings,
+  Sun,
   User,
   Wifi,
   WifiOff,
   X,
 } from "lucide-react";
 import type { HealthResponse } from "../types/api";
+import type { ThemeMode } from "../App";
 import { GostiLogo } from "./GostiLogo";
 
 export type NavSection = "agenda" | "cartera" | "resumen" | "ayuda" | "perfil";
@@ -26,6 +29,8 @@ interface LayoutProps {
   health: HealthResponse | null;
   healthError: boolean;
   username: string;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -39,6 +44,8 @@ export function Layout({
   health,
   healthError,
   username,
+  theme,
+  onToggleTheme,
   onLogout,
   children,
 }: LayoutProps) {
@@ -58,10 +65,10 @@ export function Layout({
       <a href="#main-content" className="skip-link">
         Saltar al contenido principal
       </a>
-      <aside className="sidebar" aria-label="Navegación principal">
+      <aside className="sidebar" data-tour="sidebar" aria-label="Navegación principal">
         <div className="sidebar-top">
           <div style={{ padding: "4px 6px" }}>
-            <GostiLogo variant="light" size="sm" showDescriptor />
+            <GostiLogo variant={theme} size="sm" showDescriptor />
           </div>
 
           <nav className="sidebar-nav" aria-label="Secciones de la consola">
@@ -106,11 +113,23 @@ export function Layout({
         </div>
 
         <div className="sidebar-footer">
-          <div className="sidebar-brand-note" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+          <div
+            className="sidebar-brand-note"
+            style={{
+              padding: "0 6px",
+              fontSize: 11.5,
+              lineHeight: 1.35,
+              color: "var(--text-muted)",
+            }}
+          >
             <strong style={{ color: "var(--text-primary)", display: "block" }}>
-              Anticipa el riesgo. Acompaña a tiempo.
+              Anticipa el riesgo.
+              <br />
+              Acompaña a tiempo.
             </strong>
-            Millennium · El Dorado y Asociados
+            <span style={{ display: "block", marginTop: 4, fontSize: 11 }}>
+              Millennium · El Dorado y Asociados
+            </span>
           </div>
           <button
             type="button"
@@ -125,7 +144,7 @@ export function Layout({
       </aside>
 
       <div className="main-area">
-        <header className="topbar">
+        <header className="topbar" data-tour="topbar">
           <div className="topbar-search" role="search">
             <Search size={16} className="topbar-search-icon" aria-hidden="true" />
             <input
@@ -179,6 +198,27 @@ export function Layout({
             ) : (
               <span className="badge badge-neutral">Verificando...</span>
             )}
+
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              aria-pressed={theme === "dark"}
+              aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+              title={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+              onClick={onToggleTheme}
+            >
+              {theme === "dark" ? (
+                <>
+                  <Sun size={13} aria-hidden="true" />
+                  <span>Claro</span>
+                </>
+              ) : (
+                <>
+                  <Moon size={13} aria-hidden="true" />
+                  <span>Oscuro</span>
+                </>
+              )}
+            </button>
 
             <button
               type="button"

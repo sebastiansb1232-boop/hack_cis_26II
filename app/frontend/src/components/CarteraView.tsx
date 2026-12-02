@@ -28,17 +28,17 @@ const LANE_STYLE: Record<
   SALUD_ACTIVO: {
     accentClass: "kpi-accent-red",
     dotClass: "lane-salud",
-    barColor: "#DC2626",
+    barColor: "var(--kpi-red)",
   },
   ESTRES_FLUJO: {
     accentClass: "kpi-accent-amber",
     dotClass: "lane-estres",
-    barColor: "#D97706",
+    barColor: "var(--kpi-amber)",
   },
   TELEMETRIA_CONTROL: {
     accentClass: "kpi-accent-indigo",
     dotClass: "lane-telemetria",
-    barColor: "#4F46E5",
+    barColor: "var(--kpi-indigo)",
   },
 };
 
@@ -204,7 +204,7 @@ export function CarteraView({
                     style={{
                       padding: "10px 12px",
                       borderRadius: "var(--radius-sm)",
-                      backgroundColor: "#F8FAFC",
+                      backgroundColor: "var(--gosti-surface-subtle)",
                       border: "1px solid var(--gosti-border)",
                       display: "flex",
                       alignItems: "center",
@@ -253,7 +253,7 @@ export function CarteraView({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <Shield size={18} color="#059669" />
+            <Shield size={18} color="var(--kpi-emerald)" />
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
               Escudo Anti-Fricción
             </h2>
@@ -293,7 +293,7 @@ export function CarteraView({
                   padding: "11px 12px",
                   borderRadius: "var(--radius-sm)",
                   backgroundColor: "var(--gosti-sky-bg)",
-                  border: "1px solid #BFDBFE",
+                  border: "1px solid var(--gosti-blue-border)",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",

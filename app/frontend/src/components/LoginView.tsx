@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Lock, Moon, Sun } from "lucide-react";
+import type { ThemeMode } from "../App";
 import { ApiError, api } from "../api/client";
 import { GostiLogo } from "./GostiLogo";
 
@@ -7,9 +8,17 @@ interface LoginViewProps {
   onSuccess: () => void;
   onBack?: () => void;
   sessionMessage?: string | null;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }
 
-export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps) {
+export function LoginView({
+  onSuccess,
+  onBack,
+  sessionMessage,
+  theme,
+  onToggleTheme,
+}: LoginViewProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -48,8 +57,30 @@ export function LoginView({ onSuccess, onBack, sessionMessage }: LoginViewProps)
   return (
     <main className="login-page">
       <section className="login-card" aria-label="Inicio de sesión en Gosti">
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            aria-pressed={theme === "dark"}
+            aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+            onClick={onToggleTheme}
+          >
+            {theme === "dark" ? (
+              <>
+                <Sun size={13} aria-hidden="true" />
+                <span>Claro</span>
+              </>
+            ) : (
+              <>
+                <Moon size={13} aria-hidden="true" />
+                <span>Oscuro</span>
+              </>
+            )}
+          </button>
+        </div>
+
         <div className="login-brand">
-          <GostiLogo variant="light" size="lg" />
+          <GostiLogo variant={theme} size="lg" />
           <p className="login-descriptor">Inteligencia preventiva</p>
           <p className="login-tagline">Anticipa el riesgo. Acompaña a tiempo.</p>
         </div>

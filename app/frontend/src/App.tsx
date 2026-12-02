@@ -3,6 +3,12 @@ import { api, auth } from "./api/client";
 import { AgendaView, type AgendaFiltersState } from "./components/AgendaView";
 import { AyudaView } from "./components/AyudaView";
 import { CarteraView } from "./components/CarteraView";
+import {
+  ConsoleTourOverlay,
+  loadTourPreferences,
+  saveTourPreferences,
+  type TourPreferences,
+} from "./components/ConsoleTourOverlay";
 import { Layout, type NavSection } from "./components/Layout";
 import { LandingView } from "./components/LandingView";
 import { LoginView } from "./components/LoginView";
@@ -15,6 +21,21 @@ import type {
   HealthResponse,
   ResumenModelo,
 } from "./types/api";
+
+export type ThemeMode = "light" | "dark";
+
+function loadInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem("gosti_theme");
+    if (saved === "dark" || saved === "light") return saved;
+    if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+  } catch {
+    // Usar tema claro por defecto si localStorage no está disponible
+  }
+  return "light";
+}
 
 const DEFAULT_FILTERS: AgendaFiltersState = {
   tab: "por_gestionar",
@@ -119,6 +140,27 @@ export function App() {
   const [initialProfile] = useState<OperatorProfile>(() => loadInitialProfile());
   const [profile, setProfile] = useState<OperatorProfile>(initialProfile);
 
+  // Tour visual superpuesto
+  const [tourPrefs, setTourPrefs] = useState<TourPreferences>(() => loadTourPreferences());
+  const [tourOpen, setTourOpen] = useState(false);
+  const hasTriggeredAutoTourRef = useRef(false);
+
+  // Tema claro / oscuro
+  const [theme, setTheme] = useState<ThemeMode>(() => loadInitialTheme());
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("gosti_theme", theme);
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
+  }, [theme]);
+
+  function handleToggleTheme() {
+    setTheme((curr) => (curr === "dark" ? "light" : "dark"));
+  }
+
   // Agenda
   const [filters, setFilters] = useState<AgendaFiltersState>(() => ({
     ...DEFAULT_FILTERS,
@@ -180,7 +222,54 @@ export function App() {
   }, [section]);
 
   useEffect(() => {
+    if (!token) return;
+    if (hasTriggeredAutoTourRef.current) return;
+    hasTriggeredAutoTourRef.current = true;
+    if (!tourPrefs.completedFirstVisit || !tourPrefs.hideOnNextVisit) {
+      setSection("agenda");
+      setTourOpen(true);
+    }
+  }, [token, tourPrefs.completedFirstVisit, tourPrefs.hideOnNextVisit]);
+
+  function handleStartTour() {
+    setSection("agenda");
+    setTourOpen(true);
+  }
+
+  function handleCompleteTour(hideOnNextVisit: boolean) {
+    const next: TourPreferences = {
+      completedFirstVisit: true,
+      hideOnNextVisit,
+    };
+    setTourPrefs(next);
+    saveTourPreferences(next);
+    setTourOpen(false);
+  }
+
+  function handleDismissTour(hideOnNextVisit: boolean) {
+    if (!tourPrefs.completedFirstVisit) return;
+    const next: TourPreferences = {
+      ...tourPrefs,
+      hideOnNextVisit,
+    };
+    setTourPrefs(next);
+    saveTourPreferences(next);
+    setTourOpen(false);
+  }
+
+  function handleSetTourHideOnNextVisit(hide: boolean) {
+    const next: TourPreferences = {
+      ...tourPrefs,
+      hideOnNextVisit: hide,
+    };
+    setTourPrefs(next);
+    saveTourPreferences(next);
+  }
+
+  useEffect(() => {
     const onExpired = () => {
+      hasTriggeredAutoTourRef.current = false;
+      setTourOpen(false);
       setToken(null);
       setShowLogin(true);
       setSelectedId(null);
@@ -433,6 +522,8 @@ export function App() {
   function handleLogout() {
     trayectoControllerRef.current?.abort();
     trayectoControllerRef.current = null;
+    hasTriggeredAutoTourRef.current = false;
+    setTourOpen(false);
     auth.logout();
     setToken(null);
     setShowLogin(false);
@@ -495,6 +586,8 @@ export function App() {
             onSuccess={handleLoginSuccess}
             onBack={transitionToLanding}
             sessionMessage={sessionMessage}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
           />
         </div>
       </div>
@@ -514,6 +607,8 @@ export function App() {
       health={health}
       healthError={healthError}
       username={profile.displayName || auth.getUser() || "Gestor"}
+      theme={theme}
+      onToggleTheme={handleToggleTheme}
       onLogout={handleLogout}
     >
       {section === "agenda" && (
@@ -549,6 +644,7 @@ export function App() {
           onSelectContract={setSelectedId}
           onToggleSaveForLater={handleToggleSaveForLater}
           onOpenAyuda={() => setSection("ayuda")}
+          onStartTour={handleStartTour}
           onLoadTrayecto={handleLoadTrayecto}
           onGestionSaved={handleGestionSaved}
           onRetry={fetchAgenda}
@@ -599,7 +695,7 @@ export function App() {
       )}
 
       {section === "ayuda" && (
-        <AyudaView fechaCorte={fechaCorte} onNavigate={setSection} />
+        <AyudaView fechaCorte={fechaCorte} onStartTour={handleStartTour} />
       )}
 
       {section === "perfil" && (
@@ -610,12 +706,25 @@ export function App() {
           health={health}
           healthError={healthError}
           savedCount={savedForLater.length}
+          tourCompletedFirstVisit={tourPrefs.completedFirstVisit}
+          tourHideOnNextVisit={tourPrefs.hideOnNextVisit}
+          theme={theme}
           onSaveProfile={handleSaveProfile}
           onClearSavedForLater={handleClearSavedForLater}
+          onSetTourHideOnNextVisit={handleSetTourHideOnNextVisit}
+          onStartTour={handleStartTour}
+          onChangeTheme={setTheme}
           onLogout={handleLogout}
         />
       )}
     </Layout>
+    <ConsoleTourOverlay
+      open={tourOpen}
+      mandatory={!tourPrefs.completedFirstVisit}
+      initialHideOnNextVisit={tourPrefs.hideOnNextVisit}
+      onComplete={handleCompleteTour}
+      onDismiss={handleDismissTour}
+    />
     </div>
   );
 }

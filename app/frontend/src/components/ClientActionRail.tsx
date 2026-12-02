@@ -280,7 +280,7 @@ export function ClientActionRail({
 
   if (!detalle) {
     return (
-      <aside className="action-rail" aria-label="Panel de acción del contrato">
+      <aside className="action-rail" data-tour="expediente" aria-label="Panel de acción del contrato">
         <div className="card" style={{ padding: 18, color: "var(--text-secondary)" }}>
           Selecciona un contrato de la lista para ver su guion de contacto, actividad GPS y registro de gestión.
         </div>
@@ -310,7 +310,11 @@ export function ClientActionRail({
   const semaforo = getSemaforoInfo(detalle);
 
   return (
-    <section className="action-rail" aria-label={`Expediente y acciones para ${detalle.id_contrato}`}>
+    <section
+      className="action-rail"
+      data-tour="expediente"
+      aria-label={`Expediente y acciones para ${detalle.id_contrato}`}
+    >
       {/* Parte 2: Cabecera protagonista del contrato seleccionado */}
       <div className="gosti-hero-card" style={{ padding: "14px 18px" }}>
         <div
@@ -557,7 +561,7 @@ export function ClientActionRail({
                 )}
               </div>
 
-              <div className="kv-grid" style={{ padding: "8px 10px", borderRadius: "var(--radius-sm)", backgroundColor: "#F8FAFC", border: "1px solid var(--gosti-border)" }}>
+              <div className="kv-grid" style={{ padding: "8px 10px", borderRadius: "var(--radius-sm)", backgroundColor: "var(--gosti-surface-subtle)", border: "1px solid var(--gosti-border)" }}>
                 <div className="kv-item">
                   <span className="kv-label">Canal recomendado</span>
                   <span className="kv-value" style={{ fontSize: 12.5 }}>
@@ -928,7 +932,7 @@ export function ClientActionRail({
                   style={{
                     padding: 10,
                     borderRadius: "var(--radius-sm)",
-                    backgroundColor: "#F8FAFC",
+                    backgroundColor: "var(--gosti-surface-subtle)",
                     border: "1px solid var(--gosti-border)",
                   }}
                 >
@@ -939,26 +943,26 @@ export function ClientActionRail({
                     role="img"
                     aria-label={`Comparación de kilometraje diario: ${km7} km en 7 días frente a ${km30} km base de 30 días`}
                   >
-                    <text x="0" y="16" fontSize="10.5" fill="#475569" fontWeight="600">
+                    <text x="0" y="16" fontSize="10.5" fill="var(--text-secondary)" fontWeight="600">
                       Últimos 7d
                     </text>
-                    <rect x="82" y="6" width="176" height="13" rx="6.5" fill="#E2E8F0" />
+                    <rect x="82" y="6" width="176" height="13" rx="6.5" fill="var(--gosti-track)" />
                     <rect
                       x="82"
                       y="6"
                       width={Math.max(8, (km7 / maxKm) * 176)}
                       height="13"
                       rx="6.5"
-                      fill="#2563EB"
+                      fill="var(--gosti-blue)"
                     />
-                    <text x="266" y="16" fontSize="11" fill="#0F172A" fontWeight="700">
+                    <text x="266" y="16" fontSize="11" fill="var(--text-primary)" fontWeight="700">
                       {km7.toFixed(1)} km/d
                     </text>
 
-                    <text x="0" y="45" fontSize="10.5" fill="#475569" fontWeight="600">
+                    <text x="0" y="45" fontSize="10.5" fill="var(--text-secondary)" fontWeight="600">
                       Base 30d
                     </text>
-                    <rect x="82" y="35" width="176" height="13" rx="6.5" fill="#E2E8F0" />
+                    <rect x="82" y="35" width="176" height="13" rx="6.5" fill="var(--gosti-track)" />
                     <rect
                       x="82"
                       y="35"
@@ -967,11 +971,11 @@ export function ClientActionRail({
                       rx="6.5"
                       fill="#94A3B8"
                     />
-                    <text x="266" y="45" fontSize="11" fill="#0F172A" fontWeight="700">
+                    <text x="266" y="45" fontSize="11" fill="var(--text-primary)" fontWeight="700">
                       {km30.toFixed(1)} km/d
                     </text>
 
-                    <text x="0" y="73" fontSize="10.5" fill="#64748B">
+                    <text x="0" y="73" fontSize="10.5" fill="var(--text-muted)">
                       Variación vs. promedio habitual:{" "}
                       {formatSignedPercent(detalle.pulso_operativo?.variacion_km_pct)}
                     </text>

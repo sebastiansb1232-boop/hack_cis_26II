@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import {
   Bookmark,
   CheckCircle2,
+  Compass,
   LogOut,
+  Moon,
   Save,
   ShieldCheck,
+  Sun,
   Trash2,
   User,
 } from "lucide-react";
+import type { ThemeMode } from "../App";
 import type { HealthResponse } from "../types/api";
 
 export interface OperatorProfile {
@@ -24,8 +28,14 @@ interface PerfilViewProps {
   health: HealthResponse | null;
   healthError: boolean;
   savedCount: number;
+  tourCompletedFirstVisit: boolean;
+  tourHideOnNextVisit: boolean;
+  theme: ThemeMode;
   onSaveProfile: (next: OperatorProfile, applyToAgenda: boolean) => void;
   onClearSavedForLater: () => void;
+  onSetTourHideOnNextVisit: (hide: boolean) => void;
+  onStartTour: () => void;
+  onChangeTheme: (next: ThemeMode) => void;
   onLogout: () => void;
 }
 
@@ -36,8 +46,14 @@ export function PerfilView({
   health,
   healthError,
   savedCount,
+  tourCompletedFirstVisit,
+  tourHideOnNextVisit,
+  theme,
   onSaveProfile,
   onClearSavedForLater,
+  onSetTourHideOnNextVisit,
+  onStartTour,
+  onChangeTheme,
   onLogout,
 }: PerfilViewProps) {
   const [displayName, setDisplayName] = useState(profile.displayName);
@@ -196,7 +212,7 @@ export function PerfilView({
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <section className="card" style={{ padding: 18 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-              <ShieldCheck size={17} color="#059669" />
+              <ShieldCheck size={17} color="var(--kpi-emerald)" />
               <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
                 Sesión y entorno activo
               </h2>
@@ -255,9 +271,88 @@ export function PerfilView({
               disabled={savedCount === 0}
               onClick={onClearSavedForLater}
             >
-              <Trash2 size={14} />
+              <Trash2 size={14} aria-hidden="true" />
               Vaciar lista Para luego
             </button>
+          </section>
+
+          <section className="card" style={{ padding: 18 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <Compass size={16} color="var(--gosti-blue)" aria-hidden="true" />
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+                Recorrido guiado de consola
+              </h2>
+            </div>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 13,
+                cursor: tourCompletedFirstVisit ? "pointer" : "not-allowed",
+                opacity: tourCompletedFirstVisit ? 1 : 0.7,
+                marginBottom: 12,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={!tourHideOnNextVisit}
+                disabled={!tourCompletedFirstVisit}
+                onChange={(e) => onSetTourHideOnNextVisit(!e.target.checked)}
+              />
+              <span>Mostrar tour visual automáticamente al iniciar sesión</span>
+            </label>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onStartTour}
+            >
+              <Compass size={14} aria-hidden="true" />
+              <span>Iniciar tour guiado</span>
+            </button>
+          </section>
+
+          <section className="card" style={{ padding: 18 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              {theme === "dark" ? (
+                <Moon size={16} color="var(--gosti-sky)" aria-hidden="true" />
+              ) : (
+                <Sun size={16} color="var(--kpi-amber)" aria-hidden="true" />
+              )}
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+                Apariencia de la consola
+              </h2>
+            </div>
+
+            <div
+              className="segmented-control"
+              style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", maxWidth: 260 }}
+              role="group"
+              aria-label="Seleccionar tema visual"
+            >
+              <button
+                type="button"
+                aria-pressed={theme === "light"}
+                className={`segmented-tab ${theme === "light" ? "active" : ""}`}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                onClick={() => onChangeTheme("light")}
+              >
+                <Sun size={13} aria-hidden="true" />
+                <span>Claro</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={theme === "dark"}
+                className={`segmented-tab ${theme === "dark" ? "active" : ""}`}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                onClick={() => onChangeTheme("dark")}
+              >
+                <Moon size={13} aria-hidden="true" />
+                <span>Oscuro</span>
+              </button>
+            </div>
           </section>
         </div>
       </div>
