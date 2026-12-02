@@ -5,6 +5,7 @@ import type {
   GestionResponse,
   HealthResponse,
   ResumenModelo,
+  SpeechIAResponse,
 } from "../types/api";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "/api/v1";
@@ -155,6 +156,20 @@ export const api = {
   ) =>
     request<GestionResponse>(`/contratos/${encodeURIComponent(id)}/gestion`, {
       method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+
+  generarSpeechIA: (
+    id: string,
+    body: {
+      opcion_id?: string;
+      contexto_gestor?: string;
+      tono_objetivo?: string;
+    }
+  ) =>
+    request<SpeechIAResponse>(`/contratos/${encodeURIComponent(id)}/speech-ia`, {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),

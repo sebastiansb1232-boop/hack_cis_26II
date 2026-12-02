@@ -330,3 +330,33 @@ def test_external_trayectos_historicos_serving(tmp_path: Path):
     # Admin status reporta total_trayectos
     st = c.get("/api/v1/admin/status", headers=headers).json()
     assert st["total_trayectos"] == 1
+
+
+def test_speech_ia_endpoint_auth_and_fallback(client: TestClient):
+    # Sin token debe rechazar con 401
+    r401 = client.post("/api/v1/contratos/CLI10027/speech-ia", json={})
+    assert r401.status_code == 401
+
+    headers = _auth_headers(client)
+    first_id = client.get("/api/v1/alertas", headers=headers).json()["items"][0]["id_contrato"]
+
+    # Contrato inexistente -> 404
+    r404 = client.post("/api/v1/contratos/CLI_NO_EXISTE/speech-ia", headers=headers, json={})
+    assert r404.status_code == 404
+
+    # Con contexto de gestor (sin API key en test) -> fallback contextual seguro
+    r200 = client.post(
+        f"/api/v1/contratos/{first_id}/speech-ia",
+        headers=headers,
+        json={
+            "contexto_gestor": "El conductor reportó visita al taller hoy por la mañana",
+            "tono_objetivo": "Empático y cercano",
+        },
+    )
+    assert r200.status_code == 200
+    body = r200.json()
+    assert body["id_contrato"] == first_id
+    assert body["origen"] == "reglas_contextuales"
+    assert isinstance(body["speech"], str) and len(body["speech"]) > 20
+    assert "taller" in body["speech"].lower()
+    assert len(body["guardrails_aplicados"]) >= 1

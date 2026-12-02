@@ -176,6 +176,15 @@ export interface GestionResponse extends GestionHumana {
   id_contrato: string;
 }
 
+export interface SpeechIAResponse {
+  schema_version?: string;
+  id_contrato: string;
+  speech: string;
+  origen: "deepseek" | "gemini" | "openai" | "reglas_contextuales";
+  modelo: string;
+  guardrails_aplicados: string[];
+}
+
 export interface ResumenModelo {
   schema_version: string;
   fecha_corte_inferencia: string;

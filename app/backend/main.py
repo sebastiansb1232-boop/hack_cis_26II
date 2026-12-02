@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.backend.config import Settings, load_settings
+from app.backend.speech_llm import generate_personalized_speech
 from app.backend.storage import ESTADOS_VALIDOS, DataStore
 
 FORBIDDEN_LIST_KEYS = frozenset(
@@ -46,6 +47,12 @@ class GestionPayload(BaseModel):
     opcion_rescate: Optional[str] = None
     nota: str = ""
     agente: str = "Gestor Cobranzas"
+
+
+class SpeechIAPayload(BaseModel):
+    opcion_id: Optional[str] = None
+    contexto_gestor: str = Field(default="", max_length=300)
+    tono_objetivo: Optional[str] = Field(default=None, max_length=60)
 
 
 def _format_contract(
@@ -317,6 +324,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "schema_version": store.schema_version,
             "id_contrato": id_contrato,
             **record,
+        }
+
+    @app.post("/api/v1/contratos/{id_contrato}/speech-ia", dependencies=[Depends(require_auth)])
+    def generar_speech_ia(id_contrato: str, payload: SpeechIAPayload):
+        """Propone un guion personalizado según situación del cliente (con guardrails y fallback seguro)."""
+        item = store.alertas_by_id.get(id_contrato)
+        if not item:
+            raise ApiError(404, "NOT_FOUND", f"Contrato {id_contrato} no encontrado")
+        result = generate_personalized_speech(
+            item,
+            cfg,
+            opcion_id=payload.opcion_id,
+            contexto_gestor=payload.contexto_gestor,
+            tono_objetivo=payload.tono_objetivo,
+        )
+        return {
+            "schema_version": store.schema_version,
+            "id_contrato": id_contrato,
+            **result,
         }
 
     @app.get("/api/v1/admin/status", dependencies=[Depends(require_admin)])

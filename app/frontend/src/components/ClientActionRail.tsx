@@ -15,7 +15,9 @@ import {
   MapPin,
   MessageSquare,
   Phone,
+  RotateCcw,
   Shield,
+  Sparkles,
   WifiOff,
 } from "lucide-react";
 import { ApiError, api, auth } from "../api/client";
@@ -134,6 +136,14 @@ export function ClientActionRail({
   const [copyError, setCopyError] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiContext, setAiContext] = useState("");
+  const [aiTono, setAiTono] = useState("Empático y preventivo");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [customSpeech, setCustomSpeech] = useState<string | null>(null);
+  const [aiMeta, setAiMeta] = useState<{ origen: string; modelo: string } | null>(null);
+
   const [estado, setEstado] = useState<EstadoGestion>("contactado");
   const [opcionRescate, setOpcionRescate] = useState("");
   const [nota, setNota] = useState("");
@@ -197,6 +207,12 @@ export function ClientActionRail({
     }
     setSuccessMsg(null);
     setErrorMsg(null);
+    setAiPanelOpen(false);
+    setAiContext("");
+    setAiTono("Empático y preventivo");
+    setAiError(null);
+    setCustomSpeech(null);
+    setAiMeta(null);
   }, [detalle?.id_contrato]);
 
   useEffect(() => {
@@ -236,6 +252,29 @@ export function ClientActionRail({
       setCopiedId(null);
       setCopyError(true);
       copyTimerRef.current = window.setTimeout(() => setCopyError(false), 2500);
+    }
+  }
+
+  async function handleGenerateSpeechIA(opcionId?: string) {
+    if (!detalle) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await api.generarSpeechIA(detalle.id_contrato, {
+        opcion_id: opcionId,
+        contexto_gestor: aiContext.trim(),
+        tono_objetivo: aiTono,
+      });
+      setCustomSpeech(res.speech);
+      setAiMeta({ origen: res.origen, modelo: res.modelo });
+    } catch (err) {
+      setAiError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo generar el guion personalizado. Puedes usar o editar el guion base."
+      );
+    } finally {
+      setAiLoading(false);
     }
   }
 
@@ -545,28 +584,43 @@ export function ClientActionRail({
                 </h3>
 
                 {activeScript && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => handleCopy(activeScript.id, activeScript.guion_whatsapp)}
-                  >
-                    {copiedId === activeScript.id ? (
-                      <>
-                        <Check size={13} color="var(--success-text)" aria-hidden="true" />
-                        Guion copiado
-                      </>
-                    ) : copyError ? (
-                      <>
-                        <AlertTriangle size={13} color="var(--warn-text)" aria-hidden="true" />
-                        Copia manualmente
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={13} aria-hidden="true" />
-                        Copiar guion
-                      </>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    {!detalle.protegido && (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${aiPanelOpen || customSpeech ? "btn-primary" : "btn-secondary"}`}
+                        onClick={() => setAiPanelOpen((v) => !v)}
+                        aria-expanded={aiPanelOpen}
+                      >
+                        <Sparkles size={13} aria-hidden="true" />
+                        Personalizar con IA
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() =>
+                        handleCopy(activeScript.id, customSpeech ?? activeScript.guion_whatsapp)
+                      }
+                    >
+                      {copiedId === activeScript.id ? (
+                        <>
+                          <Check size={13} color="var(--success-text)" aria-hidden="true" />
+                          Guion copiado
+                        </>
+                      ) : copyError ? (
+                        <>
+                          <AlertTriangle size={13} color="var(--warn-text)" aria-hidden="true" />
+                          Copia manualmente
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={13} aria-hidden="true" />
+                          Copiar guion
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -607,7 +661,11 @@ export function ClientActionRail({
                           type="button"
                           className={`tab-pill ${op.id === activeScript.id ? "active" : ""}`}
                           style={{ padding: "4px 9px", fontSize: 11.5 }}
-                          onClick={() => setSelectedScriptId(op.id)}
+                          onClick={() => {
+                            setSelectedScriptId(op.id);
+                            setCustomSpeech(null);
+                            setAiMeta(null);
+                          }}
                         >
                           {op.etiqueta}
                         </button>
@@ -619,9 +677,123 @@ export function ClientActionRail({
                     </div>
                   )}
 
-                  <div className="script-box" style={{ padding: "10px 12px", fontSize: 13, lineHeight: 1.5 }}>
-                    {activeScript.guion_whatsapp}
-                  </div>
+                  {aiPanelOpen && !detalle.protegido && (
+                    <div
+                      style={{
+                        marginBottom: 8,
+                        padding: "10px 12px",
+                        borderRadius: "var(--radius-sm)",
+                        backgroundColor: "var(--gosti-surface-subtle)",
+                        border: "1px solid var(--gosti-border)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        <label style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-secondary)" }}>
+                          Tono:
+                        </label>
+                        <select
+                          className="select"
+                          style={{ fontSize: 12, padding: "4px 8px", flex: "1 1 160px" }}
+                          value={aiTono}
+                          onChange={(e) => setAiTono(e.target.value)}
+                          disabled={aiLoading}
+                        >
+                          <option value="Empático y preventivo">Empático y preventivo</option>
+                          <option value="Directo y resolutivo">Directo y resolutivo</option>
+                          <option value="Soporte técnico y operativo">Soporte técnico y operativo</option>
+                        </select>
+                      </div>
+
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <input
+                          type="text"
+                          className="input"
+                          style={{ fontSize: 12, padding: "6px 9px", flex: "1 1 220px" }}
+                          placeholder="Contexto del cliente (ej. reportó taller, pidió pago viernes...)"
+                          maxLength={300}
+                          value={aiContext}
+                          onChange={(e) => setAiContext(e.target.value)}
+                          disabled={aiLoading}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={aiLoading}
+                          onClick={() => handleGenerateSpeechIA(activeScript.id)}
+                        >
+                          {aiLoading ? (
+                            <>
+                              <Loader2 size={13} className="spin" aria-hidden="true" />
+                              Generando...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles size={13} aria-hidden="true" />
+                              Proponer guion
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {aiError && (
+                        <div style={{ fontSize: 11.5, color: "var(--warn-text)" }}>{aiError}</div>
+                      )}
+                      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        Sin PII ni coordenadas. Solo usa factores de riesgo y opciones aprobadas por Millennium.
+                      </div>
+                    </div>
+                  )}
+
+                  {customSpeech !== null ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <textarea
+                        className="textarea script-box"
+                        rows={4}
+                        style={{ padding: "10px 12px", fontSize: 13, lineHeight: 1.5, resize: "vertical" }}
+                        value={customSpeech}
+                        onChange={(e) => setCustomSpeech(e.target.value)}
+                        aria-label="Guion personalizado editable"
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          fontSize: 11,
+                          color: "var(--text-muted)",
+                        }}
+                      >
+                        <span>
+                          {aiMeta?.origen === "deepseek" ||
+                          aiMeta?.origen === "gemini" ||
+                          aiMeta?.origen === "openai"
+                            ? `Propuesta IA (${aiMeta.modelo}) · editable antes de copiar`
+                            : "Adaptación contextual (sin PII) · editable antes de copiar"}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: "2px 8px", fontSize: 11 }}
+                          onClick={() => {
+                            setCustomSpeech(null);
+                            setAiMeta(null);
+                          }}
+                        >
+                          <RotateCcw size={11} aria-hidden="true" />
+                          Restaurar base
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="script-box" style={{ padding: "10px 12px", fontSize: 13, lineHeight: 1.5 }}>
+                      {activeScript.guion_whatsapp}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div style={{ color: "var(--text-secondary)", fontSize: 12.5 }}>
