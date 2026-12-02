@@ -173,6 +173,7 @@ En la interfaz (`CarteraView.tsx`, `ClientActionRail.tsx` y tarjeta flotante de 
 * `GET /api/v1/alertas` (protegido: 492 contratos; incluye `nivel_severidad`; filtros `solo_top20`, `carril`, `franja`, `canal`, `alerta_invisible`, `solo_protegidos`, `motivo_proteccion`, `q`)
 * `GET /api/v1/contratos/{id_contrato}` (protegido: ficha Triage completa + `nivel_severidad` + Semáforo Anti-Ghosting + guion WhatsApp copiable; admite `?incluir_trayecto=true&dias=7|14` para mapa histórico bajo demanda de una sola unidad)
 * `PATCH /api/v1/contratos/{id_contrato}/gestion` (protegido: persiste estado de gestión en SQLite vía `GESTIONES_DB_PATH` o RAM como fallback)
+* `POST /api/v1/contratos/{id_contrato}/speech-ia` (protegido: genera speech personalizado con LLM —DeepSeek/Gemini/OpenAI vía `urllib.request`— bajo guardrails anti-PII y sin mencionar GPS ni score, con fallback determinístico seguro)
 * `GET /api/v1/admin/status` y `POST /api/v1/admin/reload` (protegidos: diagnóstico booleano de `raw/` y recarga en caliente desde Azure Blob `serving/` sin reiniciar App Service).
 
 ---
@@ -191,14 +192,15 @@ hack_cis_26II/
 ├── ingesta/                     # [Rol 1: Backend] fetch_gps.py + fetch_trayectos.py (API v1, UTC->Lima, Azure raw/serving)
 ├── ml/                          # [Rol 2: Data & ML] clean_excel, features, train_validate, train_cuota, explain_and_triage, validate_outputs
 ├── app/
-│   ├── backend/                 # [Rol 1: Backend] FastAPI cloud (Auth, /api/v1/*, Azure Blob + caché disco + SQLite gestiones)
-│   └── frontend/                # [Rol 3: Frontend] Consola Gosti (Landing, Login, Agenda + lupita semáforo, Cartera, Resumen, Tour, Claro/Oscuro)
+│   ├── backend/                 # [Rol 1: Backend] FastAPI cloud (Auth, /api/v1/*, speech_llm.py, Azure Blob + caché disco + SQLite gestiones)
+│   └── frontend/                # [Rol 3: Frontend] Consola Gosti (Landing, Login, Agenda + lupita semáforo, Speech IA editable, Cartera, Resumen, Tour, Claro/Oscuro)
+├── predicciones/                # Entregables CSV finales (predicciones_contrato.csv 492 y predicciones_cuota.csv 702)
 ├── tests/                       # Suite pytest (pipeline ML, validador QA y backend FastAPI)
-├── docs/                        # Documentación técnica, arquitectura y ADRs (0001–0003)
+├── docs/                        # Documentación técnica, arquitectura, EDA/diccionario y ADRs (0001–0003)
 ├── data/                        # IGNORADO EN GIT (espejo local / Azure Blob privado; borrar al cierre)
 │   ├── raw/                     # Excel + gps_tramos*.parquet + gps_eventos*.parquet + ingesta_log*.json
 │   └── serving/                 # alertas_cobranza.json + resumen_modelo.json + trayectos_horarios.parquet
-└── outputs/                     # IGNORADO EN GIT -> evaluacion_predicciones.csv (492) + predicciones_cuota.csv (702)
+└── outputs/                     # IGNORADO EN GIT (salidas locales intermedias del pipeline)
 ```
 
 | Rama | Rol (4 personas) | Carpeta | Entregables paralelos sin bloqueos |

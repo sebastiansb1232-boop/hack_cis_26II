@@ -57,8 +57,8 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 | :--- | :--- | :--- |
 | `ingesta/fetch_gps.py`, `ingesta/fetch_trayectos.py`, `data/raw/gps_*.parquet`, `ingesta_log*.json` | Rol 1 (Backend & Ingesta) | Rol 2 (Data & ML) y Backend (`serving/trayectos_horarios.parquet`) |
 | `config/reglas_cobranza.json`, `mocks/*.json` | Rol 4 (Negocio & QA) | Roles 1, 2 y 3 |
-| `ml/**`, `outputs/evaluacion_predicciones.csv` (492), `outputs/predicciones_cuota.csv` (702), `data/serving/*.json` | Rol 2 (Data & ML) | Rol 1 (Backend) y Rol 4 (QA) |
-| `app/backend/` (`main.py`, `storage.py`, `config.py`) | Rol 1 (Backend & Ingesta) | Rol 3 (Frontend) |
+| `ml/**`, `predicciones/predicciones_contrato.csv` (492), `predicciones/predicciones_cuota.csv` (702), `data/serving/*.json` | Rol 2 (Data & ML) | Rol 1 (Backend) y Rol 4 (QA) |
+| `app/backend/` (`main.py`, `storage.py`, `config.py`, `speech_llm.py`) | Rol 1 (Backend & Ingesta) | Rol 3 (Frontend) |
 | `app/frontend/**` (Landing + Login + Consola Gosti) | Rol 3 (Frontend & Integración) | Usuario final / Jurado |
 
 ---
@@ -113,7 +113,7 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 * **Carril 3 (`TELEMETRIA_CONTROL`):** `SILENCIO_GPS_RIESGO` (`offline_duration`/`unplugged`/`Posible Manipulacion` + atraso), `UNIDAD_BLOQUEADA` (`bloqueo_activo == True`).
 * **Escudo Anti-Fricción (`protegido: true` dentro de `alertas_cobranza.json`):** `PREPAGADO_TOTAL` (2 contratos con `2/2` cuotas prepagadas), `PREPAGADO_PARCIAL_SEM45` (10 contratos con `1/2` cuota prepagada; sem. 46 activa), `SILENCIO_GPS_TECNICO` (sin señal pura al día en pagos).
 * **Clasificación aditiva `nivel_severidad` (parametrizada en `config/reglas_cobranza.json`):** `ROJO` ($\ge 0.80$), `NARANJA` ($[0.65, 0.80)$), `AMBAR` ($[0.35, 0.65)$) y `VERDE` ($< 0.35$). Campo opcional/aditivo en `alertas_cobranza.json` (con inferencia automática de respaldo en `app/backend/storage.py`); nunca modifica `probabilidad_atraso` ni las columnas de los CSVs oficiales.
-* **CSVs oficiales (`outputs/`):** Entregable 1 (`outputs/evaluacion_predicciones.csv`, **492 contratos** según ADR-0001, con `0.0` forzado en los `2` contratos `PREPAGADO_TOTAL`) y Entregable 2 (`outputs/predicciones_cuota.csv`, **702 cuotas** según ADR-0003 con ingesta incremental `2026-11-02` a `2026-11-08`).
+* **CSVs oficiales (`predicciones/` y `outputs/`):** Entregable 1 (`predicciones/predicciones_contrato.csv`, **492 contratos** según ADR-0001, con `0.0` forzado en los `2` contratos `PREPAGADO_TOTAL`) y Entregable 2 (`predicciones/predicciones_cuota.csv`, **702 cuotas** según ADR-0003 con ingesta incremental `2026-11-02` a `2026-11-08`).
 * **Candado `contacto_optimo` (Franja Histórica + Semáforo de Fricción Vial, `08:00–19:00` Lima):**
   * `ALTA` ($\ge 5$ días con reporte válido en el bloque), `MEDIA` (`2–4` días), `< 2` días o `SIN_SENAL` $\rightarrow$ `SIN_VENTANA_CONFIABLE`, `pct_tiempo_en_movimiento_franja: null` y `WHATSAPP_CORTO_1_DIGITO`.
   * **Semáforo:** Si confianza `ALTA`/`MEDIA`, `< 20%` movimiento y sin firma de congestión (`1–15 km/h`, `idle_duration`, `Frenado brusco`) $\rightarrow$ sugerencia tentativa `LLAMADA_PREVENTIVA` (Verde). Si hay alta fricción/congestión $\rightarrow$ `WHATSAPP_CORTO_1_DIGITO` (Ámbar, guion copiable). Nunca implica disponibilidad en vivo ni autoriza llamar en movimiento.
@@ -133,6 +133,7 @@ Este documento define el contrato técnico autocontenido entre los 4 roles (**Ba
 | `GET /api/v1/alertas` | **Bearer** | `?solo_top20=true&carril=&franja=&canal=&alerta_invisible=&solo_protegidos=&motivo_proteccion=&q=` | Lista de los 492 contratos ordenada por riesgo. Alimenta la **Agenda Priorizada**, los **3 Carriles** y la pestaña **Escudo Anti-Fricción** (`solo_protegidos=true`). |
 | `GET /api/v1/contratos/{id_contrato}` | **Bearer** | `?incluir_trayecto=true&dias=7\|14` *(opcional)* | Ficha Triage completa (`nivel_severidad`, pulso operativo, `contacto_optimo`, `resiliencia`, `guia_servicios_millennium`, 3 motivos SHAP, `meta_rescate` y guiones neutrales copiables) + trayecto histórico bajo demanda para esa sola unidad desde `trayectos_horarios.parquet`. |
 | `PATCH /api/v1/contratos/{id_contrato}/gestion` | **Bearer** | `{"estado": "contactado", "opcion_rescate": "...", "nota": "...", "agente": "Ana"}` | Persiste la gestión humana *Human-in-the-Loop* en SQLite (`GESTIONES_DB_PATH`, p. ej. `/home/data/gestiones.db` en Azure) o memoria RAM como fallback. |
+| `POST /api/v1/contratos/{id_contrato}/speech-ia` | **Bearer** | `{"opcion_id": "...", "contexto_gestor": "...", "tono_objetivo": "..."}` | Propone un guion personalizado mediante `app/backend/speech_llm.py` (`DEEPSEEK_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` vía `urllib.request`) sin enviar PII ni coordenadas, acotado a opciones de rescate aprobadas y con fallback determinístico seguro. |
 | `GET /api/v1/admin/status` | **Bearer** | — | Diagnóstico booleano de presencia de insumos en el contenedor privado `raw/` de Azure Blob. |
 | `POST /api/v1/admin/reload` | **Bearer** | — | Recarga en caliente `alertas_cobranza.json`, `resumen_modelo.json` y caché de trayectos desde Azure Blob `serving/` (o disco) sin reiniciar App Service. |
 

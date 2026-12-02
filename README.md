@@ -30,7 +30,7 @@ Gosti convierte las señales operativas de cada **Unidad** (telemetría GPS) y e
 - **Escudo Anti-Fricción unificado:** aparta de la cobranza dura a Contratos con `PREPAGADO_TOTAL` (`0.0` en el CSV oficial) y `SILENCIO_GPS_TECNICO` (`en_top_20: false`), y señala `PREPAGADO_PARCIAL_SEM45` (cubiertos en semana 45, evaluados en semana 46).
 - **Clasificación aditiva de severidad (`nivel_severidad`):** etiqueta cada contrato en `ROJO` ($\ge 0.80$), `NARANJA` ($[0.65, 0.80)$), `AMBAR` ($[0.35, 0.65)$) o `VERDE` ($< 0.35$) desde `config/reglas_cobranza.json` sin alterar las probabilidades de los CSVs; se muestra con badge propio en `Cartera`, `ClientActionRail` y en la tarjeta flotante de semáforo (lupita por fila en `Agenda`).
 - **Semáforo de Fricción Vial híbrido (`contacto_optimo`):** calcula la ventana histórica de baja operación (`08:00–19:00` Lima) combinando telemetría propia (`1–15 km/h`, `idle_duration`, frenado/aceleración brusca) con horarios punta de Lima (TomTom Traffic Index) parametrizados localmente, más día habitual de pago y selector `LLAMADA_PREVENTIVA` vs. `WHATSAPP_CORTO_1_DIGITO`.
-- **Explicabilidad y soporte al Gestor:** Top 3 factores SHAP traducidos a español (`motivos_negocio`), `resiliencia` condicional al par `(segmento_antiguedad, arquetipo_id)`, `guia_servicios_millennium` (`requiere_verificacion_crm: true`), `meta_rescate` y guiones WhatsApp copiables (`opciones_rescate`).
+- **Explicabilidad y soporte al Gestor:** Top 3 factores SHAP traducidos a español (`motivos_negocio`), `resiliencia` condicional al par `(segmento_antiguedad, arquetipo_id)`, `guia_servicios_millennium` (`requiere_verificacion_crm: true`), `meta_rescate`, guiones WhatsApp copiables (`opciones_rescate`) y **generador opcional de speech personalizado con IA** (`POST /api/v1/contratos/{id}/speech-ia`, compatible con DeepSeek / Gemini / OpenAI usando `urllib.request`, sin PII ni mención de GPS/score, con fallback determinístico seguro y edición directa en la consola).
 - **Cambio de regla en vivo sin tocar código:** todos los umbrales, arquetipos, guiones y horarios punta se parametrizan en `config/reglas_cobranza.json`, con cálculo automático de `delta_cambio_regla`.
 
 ## Arquitectura
@@ -51,10 +51,11 @@ flowchart LR
 
 | Ruta | Descripción |
 | :--- | :--- |
-| `app/backend/` | API FastAPI (`schema_version: "1.5"`), auth Bearer, caché Azure Blob + respaldo en disco, trayectos bajo demanda y SQLite/RAM para gestiones. |
-| `app/frontend/` | Consola web Gosti (React 18 + TypeScript + Vite) con Landing, Login, Agenda Priorizada + lupita semáforo, 3 Carriles, Escudo, Resumen, Tour guiado y tema Claro/Oscuro. |
+| `app/backend/` | API FastAPI (`schema_version: "1.5"`), auth Bearer, caché Azure Blob + respaldo en disco, trayectos bajo demanda, generador `speech_llm.py` con guardrails y SQLite/RAM para gestiones. |
+| `app/frontend/` | Consola web Gosti (React 18 + TypeScript + Vite) con Landing, Login, Agenda Priorizada + lupita semáforo, 3 Carriles, Escudo, Resumen, Speech IA editable, Tour guiado y tema Claro/Oscuro. |
 | `ingesta/` | Sincronización batch controlada desde Millennium Tracker API v1 (`fetch_gps.py` y `fetch_trayectos.py`) con subida opcional a Azure Blob `raw/` y `serving/`. |
 | `ml/` | Pipeline completo Data & ML (`clean_excel`, `features_pagos`, `features_gps`, `train_validate`, `train_cuota`, `explain_and_triage`, `export_artifacts`, `validate_outputs`, `run_pipeline`). |
+| `predicciones/` | Entregables CSV oficiales de la hackathon (`predicciones_contrato.csv` — 492 contratos y `predicciones_cuota.csv` — 702 cuotas). |
 | `config/` | Reglas de cobranza parametrizables (`reglas_cobranza.json`) con umbrales, arquetipos, guiones y referencia TomTom Lima. |
 | `mocks/` | Artefactos JSON sintéticos (`schema_version: "1.5"`) para desarrollo local y fallback seguro. |
 | `tests/` | Suite de pruebas `pytest` del pipeline ML, validador QA y backend FastAPI. |
@@ -115,6 +116,7 @@ npm run dev   # http://127.0.0.1:5173
 | `GET /api/v1/alertas` | Bearer | Lista de 492 Contratos con filtros (`solo_top20`, `carril`, `franja`, `canal`, `alerta_invisible`, `solo_protegidos`, `motivo_proteccion`, `q`). |
 | `GET /api/v1/contratos/{id_contrato}` | Bearer | Ficha Triage completa (`nivel_severidad`, `contacto_optimo`, `resiliencia`, `guia_servicios_millennium`, SHAP, guiones) + `?incluir_trayecto=true&dias=7\|14` bajo demanda. |
 | `PATCH /api/v1/contratos/{id_contrato}/gestion` | Bearer | Registra estado de gestión humana (SQLite si se define `GESTIONES_DB_PATH` o RAM). |
+| `POST /api/v1/contratos/{id_contrato}/speech-ia` | Bearer | Propone un guion personalizado con LLM (DeepSeek/Gemini/OpenAI) bajo guardrails anti-PII y fallback determinístico. |
 | `GET /api/v1/admin/status` | Bearer | Verifica presencia de insumos en contenedor privado `raw/` (solo booleanos). |
 | `POST /api/v1/admin/reload` | Bearer | Recarga `alertas_cobranza.json` y `resumen_modelo.json` en caliente sin reiniciar Azure. |
 
@@ -130,6 +132,7 @@ npm run dev   # http://127.0.0.1:5173
 - [CONTEXT.md](CONTEXT.md) — Glosario de dominio del proyecto.
 - [docs/documento_t_cnico_y_operativo_v1_7_millennium.md](docs/documento_t_cnico_y_operativo_v1_7_millennium.md) — Documento técnico y operativo congelado v1.7.
 - [docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md](docs/arquitectura_frontend_backend_y_contratos_v1_7_millennium.md) — Contratos de API y arquitectura v1.7.
+- [docs/eda_diccionario_y_feature_engineering.md](docs/eda_diccionario_y_feature_engineering.md) — EDA, diccionario de datos e ingeniería de características (E1 y E2).
 - [docs/spec_migracion_rol2_v1_5.md](docs/spec_migracion_rol2_v1_5.md) — Especificación del pipeline Data & ML (`schema_version: "1.5"`).
 - [docs/adr/0001-csv-granularidad-contrato-492.md](docs/adr/0001-csv-granularidad-contrato-492.md), [docs/adr/0002-friccion-vial-hibrida-local-sin-google-maps.md](docs/adr/0002-friccion-vial-hibrida-local-sin-google-maps.md) y [docs/adr/0003-entregable2-cuota-e-ingesta-incremental-nov8.md](docs/adr/0003-entregable2-cuota-e-ingesta-incremental-nov8.md) — Decisiones de arquitectura registradas.
 - [app/frontend/DESIGN.md](app/frontend/DESIGN.md) — Decisiones de diseño UX/UI y accesibilidad de la consola Gosti.

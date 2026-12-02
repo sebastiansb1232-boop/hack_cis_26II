@@ -23,14 +23,12 @@ hack_cis_26II/
 ├── mocks/                 # Contratos JSON sintéticos para desarrollo/demo sin datos reales
 │   ├── alertas_cobranza.json
 │   └── resumen_modelo.json
+├── predicciones/          # Entregables CSV oficiales (`predicciones_contrato.csv` 492 y `predicciones_cuota.csv` 702)
 ├── scripts/               # Utilitarios de descarga batch hacia Millennium Tracker API v1
 ├── tests/                 # Pruebas unitarias y de pipeline ML (pytest)
-├── docs/                  # Documentación técnica y arquitectura v1.7 (fuente de verdad)
+├── docs/                  # Documentación técnica, arquitectura v1.7, EDA/diccionario y ADRs (0001–0003)
 ├── data/                  # IGNORADO EN GIT (Excel/CSV reales, Parquet y JSON de serving)
-├── outputs/               # IGNORADO EN GIT (evaluacion_predicciones.csv)
-├── api/                   # [Heredado] Esqueleto inicial v0.1.0 (mantener hasta migrar despliegue a app/backend)
-├── web/                   # [Heredado] Esqueleto estático inicial (reemplazado por app/frontend)
-└── explorer/              # [Heredado] Visor exploratorio de telemetría
+└── outputs/               # IGNORADO EN GIT (salidas locales de ejecución del pipeline)
 ```
 
 ## 3. Reglas estrictas (no romper)
@@ -40,7 +38,7 @@ hack_cis_26II/
    - Nunca exponer coordenadas (`lat`, `lng`), direcciones (`address`) ni mapas globales de flota en los listados (`/api/v1/alertas`).
    - El mapa histórico con OpenStreetMap/Leaflet está autorizado **únicamente bajo demanda para uso interno autenticado** sobre una sola unidad seleccionada (`GET /api/v1/contratos/{id}?incluir_trayecto=true&dias=7|14`), al corte `2026-11-01`, sin direcciones ni coordenadas textuales y sin unir tramos separados por silencios.
 2. **Autenticación obligatoria:**
-   - Todos los endpoints de datos (`/api/v1/resumen`, `/api/v1/alertas`, `/api/v1/contratos/{id}`, `PATCH .../gestion`) exigen Bearer Token (`401` sin login).
+   - Todos los endpoints de datos (`/api/v1/resumen`, `/api/v1/alertas`, `/api/v1/contratos/{id}`, `PATCH .../gestion`, `POST .../speech-ia`) exigen Bearer Token (`401` sin login).
    - El frontend no debe cargar ni mostrar datos de contratos sin token válido.
 3. **Integridad de datos y `null` vs `0`:**
    - Nunca convertir `null` en `0`. Métricas GPS en `null` deben mostrarse como `"Pendiente de ingesta GPS"` o `"Sin dato"`.
@@ -91,6 +89,7 @@ Variables adicionales de seguridad y despliegue en `app/backend/config.py`:
 - `ADMIN_TOKEN` (token opcional para endpoints administrativos).
 - `CORS_ORIGINS` (o `ALLOWED_ORIGINS`, lista separada por comas).
 - `GESTIONES_DB_PATH` (ruta SQLite para persistir gestiones registradas vía `PATCH /api/v1/contratos/{id}/gestion`).
+- `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL`, `GEMINI_API_KEY` / `GEMINI_MODEL`, `OPENAI_API_KEY` / `OPENAI_MODEL` (opcionales para `POST /api/v1/contratos/{id}/speech-ia` en `app/backend/speech_llm.py`; si no están definidos, usa fallback determinístico seguro).
 
 ## 5. Protección de Infraestructura, Backend, Azure y Render (NO romper deploys)
 
