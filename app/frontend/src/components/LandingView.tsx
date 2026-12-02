@@ -7,8 +7,8 @@ import {
   Gauge,
   Lock,
   Route,
-  Shield,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import { FlickerGrid } from "./FlickerGrid";
 import { GostiCarSprite } from "./GostiCarSprite";
@@ -345,8 +345,8 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
         }`}
       >
         <div className="landing-section-head">
-          <span className="landing-pill">FLUJO OPERATIVO PREVENTIVO</span>
-          <h2>De la telemetría vehicular a una gestión humana efectiva</h2>
+          <span className="landing-pill">MÁS ALLÁ DEL SCORE DE RIESGO</span>
+          <h2>No solo predecimos quién se atrasa: perfilamos cómo acompañar cada caso</h2>
         </div>
 
         <div className="landing-grid">
@@ -359,9 +359,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <div className="landing-feature-icon">
               <Car size={18} color="#38BDF8" aria-hidden="true" />
             </div>
-            <h3>1. Priorización preventiva (Top 20%)</h3>
+            <h3>1. Triage Anti-Ghosting en 3 Carriles</h3>
             <p>
-              Combina historial de cuotas y telemetría GPS de cada auto arrendado para detectar contratos en riesgo antes de que superen los 7 días de atraso.
+              Separa el porqué del riesgo (Salud del Activo, Estrés de Flujo y Telemetría y Control) y aparta fallas técnicas GPS en conductores al día o prepagados para evitar cobranza indebida.
             </p>
           </article>
 
@@ -374,9 +374,9 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             <div className="landing-feature-icon">
               <Gauge size={18} color="#38BDF8" aria-hidden="true" />
             </div>
-            <h3>2. Semáforo de Contactabilidad y 3 Carriles</h3>
+            <h3>2. Semáforo de Fricción Vial y Canal</h3>
             <p>
-              Separa salud del activo, estrés de flujo y telemetría. Identifica la franja histórica con menor fricción vial y el canal ideal para lograr contacto efectivo sin hostigamiento.
+              Cruza la telemetría histórica de congestión y el día habitual de pago para elegir la franja con menor estrés al volante y decidir entre llamada preventiva o WhatsApp corto de 1 dígito.
             </p>
           </article>
 
@@ -387,11 +387,11 @@ export function LandingView({ onEnterLogin }: LandingViewProps) {
             }`}
           >
             <div className="landing-feature-icon">
-              <Shield size={18} color="#38BDF8" aria-hidden="true" />
+              <UserCheck size={18} color="#38BDF8" aria-hidden="true" />
             </div>
-            <h3>3. Escudo Anti-Fricción</h3>
+            <h3>3. Perfil Operativo y Guía de Gestión</h3>
             <p>
-              Protege cuotas prepagadas (total o solo semana 45) y fallas técnicas GPS al día para no incomodar ni desgastar la relación con el conductor.
+              Resume cada contrato en un expediente accionable: arquetipo y resiliencia del conductor, motivos explicables, ruta histórica bajo demanda, checklist de servicios en CRM y guion de rescate listo para gestionar.
             </p>
           </article>
         </div>
